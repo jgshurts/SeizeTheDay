@@ -73,7 +73,9 @@ export function BulkEditDialog({
           <select id="bulk-status" value={statusId} onChange={(e) => setStatusId(e.target.value)} className={selectClass}>
             <option value={KEEP}>— No change —</option>
             {statuses.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+              <option key={s.id} value={s.id}>
+                {s.description ? `${s.statusCode} — ${s.description}` : s.statusCode}
+              </option>
             ))}
           </select>
         </div>
