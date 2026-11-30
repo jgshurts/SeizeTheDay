@@ -11,6 +11,8 @@ export interface User {
   themeBackgroundColor: string | null;
   themeLeftImage: string | null;
   themeRightImage: string | null;
+  // Step between priorities when renumbering (1-4).
+  renumberInterval: number;
   // Only present in the admin's Users list.
   hasPassword?: boolean;
   invitePending?: boolean;

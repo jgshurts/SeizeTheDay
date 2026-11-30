@@ -44,6 +44,10 @@ model User {
   themeLeftImage       String? @map("theme_left_image") @db.Text
   themeRightImage      String? @map("theme_right_image") @db.Text
 
+  // Step between priorities when renumbering a day (Settings > Preferences):
+  // 1 gives 1,2,3...; 2 gives 1,3,5...; and so on.
+  renumberInterval Int @default(1) @map("renumber_interval")
+
   // Admins manage the shared Statuses and Priority Groups and the Users
   // list (who's invited to sign in); everyone else manages only their own
   // projects, tasks, notes and theme.

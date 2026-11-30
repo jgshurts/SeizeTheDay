@@ -189,6 +189,27 @@ usersRouter.patch(
   }),
 );
 
+// Self-service preferences (Settings > Preferences).
+usersRouter.patch(
+  "/me/preferences",
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const { renumberInterval } = req.body as Record<string, unknown>;
+    if (
+      renumberInterval !== undefined &&
+      !(Number.isInteger(renumberInterval) && (renumberInterval as number) >= 1 && (renumberInterval as number) <= 4)
+    ) {
+      res.status(400).json({ error: "renumberInterval must be 1, 2, 3 or 4" });
+      return;
+    }
+    const user = await prisma.user.update({
+      where: { id: BigInt(req.user!.userId) },
+      data: { ...(renumberInterval !== undefined ? { renumberInterval: renumberInterval as number } : {}) },
+      select: userSelect,
+    });
+    res.json(user);
+  }),
+);
+
 usersRouter.delete(
   "/:id",
   requireAdmin,

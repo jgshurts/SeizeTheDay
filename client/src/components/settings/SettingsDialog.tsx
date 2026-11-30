@@ -6,11 +6,12 @@ import { UsersTab } from "./UsersTab";
 import { ProjectsTab } from "./ProjectsTab";
 import { ThemeTab } from "./ThemeTab";
 import { CalendarTab } from "./CalendarTab";
+import { PreferencesTab } from "./PreferencesTab";
 import { AccountTab } from "./AccountTab";
 import { RecurringTab } from "./RecurringTab";
 import { useAuth } from "../../context/AuthContext";
 
-export type Tab = "projects" | "recurring" | "statuses" | "priorityGroups" | "users" | "calendar" | "theme" | "account";
+export type Tab = "projects" | "recurring" | "statuses" | "priorityGroups" | "users" | "calendar" | "theme" | "preferences" | "account";
 
 // Statuses, Priority Groups and Users are one shared set for everyone, so
 // only admins see (and can change) them; the server enforces the same.
@@ -22,6 +23,7 @@ const TABS: { id: Tab; label: string; adminOnly?: boolean }[] = [
   { id: "users", label: "Users", adminOnly: true },
   { id: "calendar", label: "Calendar" },
   { id: "theme", label: "Theme" },
+  { id: "preferences", label: "Preferences" },
   { id: "account", label: "Account" },
 ];
 
@@ -71,6 +73,7 @@ export function SettingsDialog({
       {tab === "users" && <UsersTab />}
       {tab === "calendar" && <CalendarTab onChanged={onCalendarChanged} />}
       {tab === "theme" && <ThemeTab />}
+      {tab === "preferences" && <PreferencesTab />}
       {tab === "account" && <AccountTab />}
     </Modal>
   );

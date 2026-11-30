@@ -14,6 +14,7 @@ export const userSelect = {
   themeBackgroundColor: true,
   themeLeftImage: true,
   themeRightImage: true,
+  renumberInterval: true,
 } as const;
 
 // For lists of users -- leaves out the theme columns, whose images are

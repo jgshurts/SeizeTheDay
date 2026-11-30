@@ -102,6 +102,27 @@ describe("task isolation", () => {
     const untouched = await prisma.task.findUnique({ where: { id: BigInt(adminTask.id) } });
     expect(untouched?.prtyOrdinal).toBe(7);
   });
+
+  it("renumbers by the user's interval, keeping order and skipping completed tasks", async () => {
+    expect((await asMember().patch("/api/users/me/preferences", { renumberInterval: 3 })).status).toBe(200);
+    const pg = ids.pgA.toString();
+    const late = await createTask(asMember(), { priorityGroupId: pg, prtyOrdinal: 40 });
+    const early = await createTask(asMember(), { priorityGroupId: pg, prtyOrdinal: 2 });
+    const mid = await createTask(asMember(), { priorityGroupId: pg, prtyOrdinal: 9 });
+    const done = await createTask(asMember(), {
+      priorityGroupId: pg,
+      prtyOrdinal: 5,
+      statusId: ids.done.toString(),
+    });
+
+    expect((await asMember().post("/api/tasks/renumber", { date: DAY })).status).toBe(204);
+
+    const ordinalOf = async (id: string) =>
+      (await prisma.task.findUnique({ where: { id: BigInt(id) } }))?.prtyOrdinal;
+    // Original order preserved, spaced 1, 4, 7 rather than 1, 2, 3.
+    expect([await ordinalOf(early.id), await ordinalOf(mid.id), await ordinalOf(late.id)]).toEqual([1, 4, 7]);
+    expect(await ordinalOf(done.id)).toBe(5);
+  });
 });
 
 describe("task delegation", () => {
