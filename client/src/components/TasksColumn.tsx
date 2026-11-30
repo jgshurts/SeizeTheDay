@@ -22,6 +22,7 @@ import type { TaskMove } from "./MoveTasksDialog";
 import { MobileTextEditor } from "./MobileTextEditor";
 import { TaskActionsMenu } from "./TaskActionsMenu";
 import { StatusSelect } from "./StatusSelect";
+import { BulkEditDialog } from "./BulkEditDialog";
 import { MoveTaskDateDialog } from "./MoveTaskDateDialog";
 import { NoteRefText } from "./NoteRefText";
 import { NoteRefBadge } from "./NoteRefBadge";
@@ -209,6 +210,7 @@ export function TasksColumn({
   const [movingTaskId, setMovingTaskId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkMenuOpen, setBulkMenuOpen] = useState(false);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [renumbering, setRenumbering] = useState(false);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
@@ -462,6 +464,7 @@ export function TasksColumn({
             onClose={() => setBulkMenuOpen(false)}
             onMoveToDate={() => setMoveDialogTarget("selected")}
             onMoveToTomorrow={moveSelectedToTomorrow}
+            onBulkEdit={() => setBulkEditOpen(true)}
             onDelete={deletableSelectedTasks.length > 0 ? bulkDelete : undefined}
           />
           <button
@@ -532,7 +535,7 @@ export function TasksColumn({
               return (
                 <tr
                   key={task.id}
-                  className={`border-t border-slate-100 ${isMobile ? "[&>td]:!py-2" : ""}`}
+                  className={`border-t border-slate-100 ${isMobile ? "[&>td]:!py-2.5" : ""}`}
                   onTouchStart={isMobile ? (e) => onRowTouchStart(e, task) : undefined}
                   onTouchMove={isMobile ? onRowTouchMove : undefined}
                   onTouchEnd={isMobile ? () => onRowTouchEnd(task) : undefined}
@@ -744,6 +747,7 @@ export function TasksColumn({
                             onMoveToTomorrow={() =>
                               inMultiSelect ? moveSelectedToTomorrow() : moveTaskToTomorrow(task)
                             }
+                            onBulkEdit={inMultiSelect ? () => setBulkEditOpen(true) : undefined}
                             onEditSeries={
                               isOwner && !inMultiSelect && task.seriesId
                                 ? () => onEditSeries(task.seriesId!)
@@ -797,6 +801,18 @@ export function TasksColumn({
             if (moveDialogTarget === "selected") setSelectedIds(new Set());
           }}
           onClose={() => setMoveDialogTarget(null)}
+        />
+      )}
+
+      {bulkEditOpen && selectedTasks.length > 0 && (
+        <BulkEditDialog
+          tasks={selectedTasks}
+          statuses={statuses}
+          projects={projects}
+          users={users}
+          currentUserId={currentUserId}
+          onUpdateTask={onUpdateTask}
+          onClose={() => setBulkEditOpen(false)}
         />
       )}
 

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, MoreVertical, Repeat, Trash2, UserRound } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowRight, CalendarClock, ListChecks, MoreVertical, Repeat, Trash2, UserRound } from "lucide-react";
 import type { UserSummary } from "../types";
 
 interface TaskActionsMenuProps {
@@ -8,6 +8,8 @@ interface TaskActionsMenuProps {
   onClose: () => void;
   onMoveToDate: () => void;
   onMoveToTomorrow: () => void;
+  // Only offered for a multi-row selection: opens the bulk-edit dialog.
+  onBulkEdit?: () => void;
   // Only for a task that belongs to a recurring series and that the user
   // owns: opens that series in Settings > Recurring.
   onEditSeries?: () => void;
@@ -35,6 +37,7 @@ export function TaskActionsMenu({
   onClose,
   onMoveToDate,
   onMoveToTomorrow,
+  onBulkEdit,
   onEditSeries,
   onDelete,
   assign,
@@ -42,7 +45,12 @@ export function TaskActionsMenu({
 }: TaskActionsMenuProps) {
   const suffix = selectionCount && selectionCount > 1 ? ` (${selectionCount})` : "";
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Horizontal nudge (px) that pulls the dropdown back inside the viewport.
+  // The menu is right-aligned to its button, which overflows the left edge
+  // when the button sits near the left (e.g. the bulk-selection bar).
+  const [shiftX, setShiftX] = useState(0);
 
   // The menu itself stays mounted between opens (only its dropdown content
   // is conditionally rendered), so a stale confirm from a previous open
@@ -50,6 +58,24 @@ export function TaskActionsMenu({
   useEffect(() => {
     if (!open) setConfirmingDelete(false);
   }, [open]);
+
+  // Measure the unshifted position (shiftX is reset first) and correct it
+  // before paint, so the menu never flashes partially off-screen.
+  useLayoutEffect(() => {
+    if (!open) {
+      setShiftX(0);
+      return;
+    }
+    const el = menuRef.current;
+    if (!el) return;
+    const margin = 8;
+    const rect = el.getBoundingClientRect();
+    const natural = rect.left - shiftX;
+    const maxLeft = window.innerWidth - rect.width - margin;
+    const target = Math.max(margin, Math.min(natural, maxLeft));
+    setShiftX(target - natural);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, confirmingDelete]);
 
   useEffect(() => {
     if (!open) return;
@@ -73,7 +99,11 @@ export function TaskActionsMenu({
         <MoreVertical size={16} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-1 w-56 rounded border border-slate-200 bg-white py-1 text-sm shadow-lg">
+        <div
+          ref={menuRef}
+          style={shiftX ? { transform: `translateX(${shiftX}px)` } : undefined}
+          className="absolute right-0 top-full z-30 mt-1 w-56 max-w-[calc(100vw-16px)] rounded border border-slate-200 bg-white py-1 text-sm shadow-lg"
+        >
           <button
             type="button"
             onClick={() => {
@@ -97,6 +127,18 @@ export function TaskActionsMenu({
           >
             <CalendarClock size={14} /> Move to date...{suffix}
           </button>
+          {onBulkEdit && (
+            <button
+              type="button"
+              onClick={() => {
+                onBulkEdit();
+                onClose();
+              }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100"
+            >
+              <ListChecks size={14} /> Bulk edit...{suffix}
+            </button>
+          )}
           {onEditSeries && (
             <button
               type="button"
