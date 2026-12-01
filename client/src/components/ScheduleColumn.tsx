@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarPlus, RefreshCw } from "lucide-react";
 import { api, ApiError } from "../lib/api";
-import { withAlpha } from "../lib/color";
+import { readableTextOnTint, withAlpha } from "../lib/color";
 import { googleCalendarDayUrl } from "../lib/googleCalendarLink";
 import { toLocalDateKey } from "../lib/date";
 import { playAlertTone } from "../lib/alertSound";
@@ -329,7 +329,11 @@ export function ScheduleColumn({ activeDate, projects, subBannerColor, refreshKe
                       className={`relative rounded border ${project?.color ? "" : "border-sky-200 bg-sky-50"}`}
                       style={
                         project?.color
-                          ? { borderColor: project.color, backgroundColor: withAlpha(project.color, "1a") }
+                          ? {
+                              borderColor: project.color,
+                              backgroundColor: withAlpha(project.color, "8c"),
+                              color: readableTextOnTint(project.color, "8c"),
+                            }
                           : undefined
                       }
                     >
@@ -337,7 +341,7 @@ export function ScheduleColumn({ activeDate, projects, subBannerColor, refreshKe
                         href={event.htmlLink ?? undefined}
                         target="_blank"
                         rel="noreferrer"
-                        className="block truncate px-2 py-1 pr-4 text-xs font-medium text-slate-700 hover:bg-black/5"
+                        className={`block truncate px-2 py-1 pr-4 text-xs font-medium ${project?.color ? "text-inherit" : "text-slate-700"} hover:bg-black/5`}
                       >
                         {event.title}
                       </a>
@@ -402,7 +406,11 @@ export function ScheduleColumn({ activeDate, projects, subBannerColor, refreshKe
                         left: `calc(${left}% + 2px)`,
                         width: `calc(${width}% - 4px)`,
                         ...(project?.color
-                          ? { borderColor: project.color, backgroundColor: withAlpha(project.color, "26") }
+                          ? {
+                              borderColor: project.color,
+                              backgroundColor: withAlpha(project.color, "8c"),
+                              color: readableTextOnTint(project.color, "8c"),
+                            }
                           : {}),
                       }}
                       title={`${event.title} (${formatTime(event.start)} - ${formatTime(event.end)})`}
@@ -413,8 +421,8 @@ export function ScheduleColumn({ activeDate, projects, subBannerColor, refreshKe
                         rel="noreferrer"
                         className="block h-full w-full px-1 text-[11px] leading-tight hover:bg-black/5"
                       >
-                        <div className="pr-3 font-medium text-slate-800">{event.title}</div>
-                        <div className="text-slate-500">{formatTime(event.start)}</div>
+                        <div className={`pr-3 font-medium ${project?.color ? "text-inherit" : "text-slate-800"}`}>{event.title}</div>
+                        <div className={project?.color ? "text-inherit opacity-80" : "text-slate-500"}>{formatTime(event.start)}</div>
                       </a>
                       <ProjectTagDot event={event} projects={projects} projectById={projectById} onTag={tagEvent} />
                     </div>

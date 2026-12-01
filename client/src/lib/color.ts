@@ -17,3 +17,17 @@ export function readableTextColor(hex: string): string {
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return luminance > 0.6 ? "#0f172a" : "#f8fafc";
 }
+
+// Picks black or white text for a translucent tint (hex + alphaHex, as built
+// by withAlpha) by first compositing it over the backdrop it actually sits on
+// (white by default), so contrast is judged on the color the user really sees.
+export function readableTextOnTint(hex: string, alphaHex: string, backdrop = "#ffffff"): string {
+  const a = parseInt(alphaHex, 16) / 255;
+  const mix = (i: number) =>
+    Math.round(
+      parseInt(hex.slice(i, i + 2), 16) * a + parseInt(backdrop.slice(i, i + 2), 16) * (1 - a),
+    )
+      .toString(16)
+      .padStart(2, "0");
+  return readableTextColor(`#${mix(1)}${mix(3)}${mix(5)}`);
+}

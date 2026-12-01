@@ -27,7 +27,7 @@ import { MoveTaskDateDialog } from "./MoveTaskDateDialog";
 import { NoteRefText } from "./NoteRefText";
 import { NoteRefBadge } from "./NoteRefBadge";
 import { ColumnHeader, ADD_BUTTON_CLASS, ICON_BUTTON_CLASS } from "./ColumnHeader";
-import { withAlpha } from "../lib/color";
+import { readableTextOnTint, withAlpha } from "../lib/color";
 import { confirmMoveIfComplete } from "../lib/confirmMove";
 import type { Note, PriorityGroup, Project, Status, Task, UserSummary } from "../types";
 
@@ -542,7 +542,10 @@ export function TasksColumn({
                   onTouchCancel={isMobile ? () => { swipeStart.current = null; setSwipe(null); } : undefined}
                   style={{
                     ...(task.project?.color
-                      ? { backgroundColor: withAlpha(task.project.color, "1a") }
+                      ? {
+                          backgroundColor: withAlpha(task.project.color, "8c"),
+                          color: readableTextOnTint(task.project.color, "8c"),
+                        }
                       : {}),
                     // Swiping right slides the row and tints it green once
                     // it's far enough to count.
@@ -649,7 +652,7 @@ export function TasksColumn({
                         // The owner's project, which isn't in this user's list.
                         <span
                           title={task.project?.name ?? undefined}
-                          className="block truncate text-center text-xs text-slate-600"
+                          className={`block truncate text-center text-xs ${task.project?.color ? "text-inherit" : "text-slate-600"}`}
                         >
                           {task.project?.name ?? "-"}
                         </span>
@@ -695,7 +698,9 @@ export function TasksColumn({
                       <div className="group relative">
                         <div
                           onClick={isOwner ? () => setEditingDescriptionId(task.id) : undefined}
-                          className={`truncate rounded border border-transparent px-1 py-1 text-slate-800 ${
+                          className={`truncate rounded border border-transparent px-1 py-1 ${
+                            task.project?.color ? "text-inherit" : "text-slate-800"
+                          } ${
                             isOwner ? "cursor-text hover:border-slate-200" : ""
                           }`}
                         >
