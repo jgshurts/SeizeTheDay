@@ -42,3 +42,40 @@ body {
 .glow-upcoming {
   animation: glow-pulse 1.6s ease-in-out infinite;
 }
+
+/* "All notes" printing (see PrintNotes): the print layer is hidden on
+   screen; when printing, only it shows. html/body are pinned and clipped for
+   the app's own scrolling, which would cut a long print to one page. */
+.print-notes-root {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  #root {
+    display: none !important;
+  }
+
+  .print-notes-root {
+    display: block !important;
+  }
+
+  .print-note {
+    margin-bottom: 1.5rem;
+  }
+
+  .print-note-header {
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid #94a3b8;
+    padding-bottom: 0.25rem;
+    font-size: 0.8rem;
+    color: #334155;
+    break-after: avoid;
+  }
+}

@@ -4,6 +4,7 @@ import { Modal } from "./Modal";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { NoteMarkdown } from "./NoteMarkdown";
 import { NoteRefPill } from "./NoteRefPill";
+import { NoteTagEditor } from "./NoteTagEditor";
 import { ExtractTasksDialog } from "./ExtractTasksDialog";
 import type { Note, Project } from "../types";
 
@@ -19,6 +20,7 @@ export function NoteDialog({
   projects,
   isOwner = true,
   startEditing,
+  highlight,
   onEditExternally,
   onUpdateNote,
   onDeleteNote,
@@ -32,6 +34,8 @@ export function NoteDialog({
   // stay with the owner.
   isOwner?: boolean;
   startEditing: boolean;
+  // Search terms to mark in the rendered note (from the All Notes search).
+  highlight?: string[];
   // Mobile hands editing off to MobileTextEditor instead of the textarea
   // below, which is cramped under an on-screen keyboard.
   onEditExternally?: () => void;
@@ -143,6 +147,22 @@ export function NoteDialog({
         </div>
       </div>
 
+      <div className="mb-3">
+        {isOwner ? (
+          <NoteTagEditor tags={note.tags} onChange={(tags) => onUpdateNote(note.id, { tags })} />
+        ) : (
+          note.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {note.tags.map((tag) => (
+                <span key={tag} className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )
+        )}
+      </div>
+
       {editing ? (
         <textarea
           autoFocus
@@ -159,7 +179,7 @@ export function NoteDialog({
           className="prose prose-sm max-w-none cursor-text rounded p-1 hover:bg-black/5"
         >
           {note.noteText ? (
-            <NoteMarkdown text={note.noteText} />
+            <NoteMarkdown text={note.noteText} highlight={highlight} />
           ) : (
             <span className="text-slate-400">Click to add note text...</span>
           )}

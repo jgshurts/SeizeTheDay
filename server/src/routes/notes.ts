@@ -4,6 +4,8 @@ import { requireAuth, AuthedRequest } from "../middleware/requireAuth";
 import { parseDateParam } from "../lib/date";
 import { projectIdFilter } from "../lib/projectFilter";
 import { generateUniqueShortRef } from "../lib/noteRefs";
+import { keywordFilter } from "../lib/noteSearch";
+import { normalizeTags } from "../lib/noteTags";
 import { asyncHandler } from "../lib/asyncHandler";
 import { currentUserId, isOwnProjectId, noteAccess } from "../lib/access";
 
@@ -38,6 +40,60 @@ notesRouter.get(
   }),
 );
 
+// Every tag the user has used, with how many notes carry it -- feeds the
+// tag picker's suggestions and the "all notes" tag filter.
+notesRouter.get(
+  "/tags",
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const rows = await prisma.$queryRaw<{ tag: string; count: number }[]>`
+      SELECT t AS tag, COUNT(*)::int AS count
+      FROM notes, unnest(tags) AS t
+      WHERE owner_id = ${currentUserId(req)}
+      GROUP BY t
+      ORDER BY t`;
+    res.json(rows);
+  }),
+);
+
+// The "all notes" view: the user's own notes as one flat list across time,
+// filtered by context-date range (either end optional), project(s) and
+// keywords (every term must match). Newest first by default; ?order=asc
+// flips it. Capped so a very broad search can't return the whole archive.
+const NOTE_SEARCH_LIMIT = 500;
+notesRouter.get(
+  "/search",
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const { q, projectId, startDate, endDate, order, tags } = req.query;
+    const start = startDate ? parseDateParam(startDate) : null;
+    const end = endDate ? parseDateParam(endDate) : null;
+    if ((startDate && !start) || (endDate && !end)) {
+      res.status(400).json({ error: "startDate and endDate must be YYYY-MM-DD" });
+      return;
+    }
+    const direction = order === "asc" ? "asc" : "desc";
+    // Tags narrow the results: a note must carry every tag asked for.
+    const wantedTags = tags ? normalizeTags(tags) : [];
+    if (!wantedTags) {
+      res.status(400).json({ error: "Invalid tags" });
+      return;
+    }
+
+    const notes = await prisma.note.findMany({
+      where: {
+        ownerId: currentUserId(req),
+        ...(start || end ? { contextDate: { ...(start ? { gte: start } : {}), ...(end ? { lte: end } : {}) } } : {}),
+        ...projectIdFilter(projectId),
+        ...keywordFilter(q),
+        ...(wantedTags.length > 0 ? { tags: { hasEvery: wantedTags } } : {}),
+      },
+      include: { project: true },
+      orderBy: [{ contextDate: direction }, { createdAt: direction }],
+      take: NOTE_SEARCH_LIMIT,
+    });
+    res.json(notes);
+  }),
+);
+
 // Resolves an "@REF" reference (see client's noteRefs.ts) to a note.
 // short_ref has no database-level uniqueness constraint -- older rows from
 // before refs were auto-generated may still collide -- so this resolves to
@@ -64,8 +120,13 @@ notesRouter.get(
 notesRouter.post(
   "/",
   asyncHandler(async (req: AuthedRequest, res) => {
-    const { projectId, noteText, contextDate } = req.body as Record<string, unknown>;
+    const { projectId, noteText, contextDate, tags } = req.body as Record<string, unknown>;
     const ownerId = currentUserId(req);
+    const parsedTags = tags === undefined ? [] : normalizeTags(tags);
+    if (!parsedTags) {
+      res.status(400).json({ error: "Invalid tags" });
+      return;
+    }
 
     const parsedContextDate = parseDateParam(contextDate);
     if (!parsedContextDate) {
@@ -84,6 +145,7 @@ notesRouter.post(
         shortRef: await generateUniqueShortRef(),
         noteText: (noteText as string | undefined) ?? null,
         contextDate: parsedContextDate,
+        tags: parsedTags,
       },
       include: { project: true },
     });
@@ -101,7 +163,12 @@ notesRouter.patch(
   asyncHandler(async (req: AuthedRequest, res) => {
     const id = BigInt(req.params.id);
     const userId = currentUserId(req);
-    const { projectId, noteText } = req.body as Record<string, unknown>;
+    const { projectId, noteText, tags } = req.body as Record<string, unknown>;
+    const parsedTags = tags === undefined ? undefined : normalizeTags(tags);
+    if (parsedTags === null) {
+      res.status(400).json({ error: "Invalid tags" });
+      return;
+    }
 
     const existing = await prisma.note.findUnique({ where: { id } });
     const access = existing ? await noteAccess(existing, userId) : null;
@@ -125,6 +192,7 @@ notesRouter.patch(
       data: {
         ...(projectId !== undefined ? { projectId: projectId ? BigInt(projectId as string) : null } : {}),
         ...(noteText !== undefined ? { noteText: noteText as string | null } : {}),
+        ...(parsedTags !== undefined ? { tags: parsedTags } : {}),
       },
       include: { project: true },
     });

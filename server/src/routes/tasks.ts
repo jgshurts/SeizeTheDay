@@ -230,7 +230,7 @@ tasksRouter.post("/", asyncHandler(async (req: AuthedRequest, res) => {
 }));
 
 // Re-sorts a priority group's incomplete tasks on one day by their current
-// prtyOrdinal, then compacts that ordering down to 1, 1+k, 1+2k... (k = the user's renumber interval, 1 by default) -- the "renumber"
+// prtyOrdinal, then compacts that ordering down to k, 2k, 3k... (k = the user's renumber interval, 1 by default) -- the "renumber"
 // step that runs after a move so the destination day doesn't accumulate
 // gaps or collisions from tasks arriving with ordinals from other days.
 // Tasks with no prtyOrdinal set are left alone rather than pulled into the
@@ -239,7 +239,7 @@ tasksRouter.post("/", asyncHandler(async (req: AuthedRequest, res) => {
 // delegated task appears on both its owner's and assignee's lists and has
 // one shared ordinal, so either of them renumbering can shift it.
 async function renumberPriorityGroup(datePlanned: Date, priorityGroupId: bigint, userId: bigint) {
-  // The acting user's step between priorities (1 = 1,2,3; 2 = 1,3,5; ...).
+  // The acting user's step between priorities (1 = 1,2,3; 2 = 2,4,6; ...).
   const { renumberInterval } = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
     select: { renumberInterval: true },
@@ -256,7 +256,7 @@ async function renumberPriorityGroup(datePlanned: Date, priorityGroupId: bigint,
   });
 
   const updates = tasks
-    .map((t, i) => ({ id: t.id, prtyOrdinal: 1 + i * renumberInterval }))
+    .map((t, i) => ({ id: t.id, prtyOrdinal: (i + 1) * renumberInterval }))
     .filter((u, i) => u.prtyOrdinal !== tasks[i].prtyOrdinal);
 
   if (updates.length === 0) return;

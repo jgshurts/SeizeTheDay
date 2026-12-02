@@ -12,6 +12,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import { computeDefaultTaskPriority } from "../lib/taskDefaults";
 import { useIsMobile } from "../lib/useIsMobile";
 import { addDays, formatDisplay } from "../lib/date";
@@ -198,6 +199,7 @@ export function TasksColumn({
   onEditSeries,
   subBannerColor,
 }: TasksColumnProps) {
+  const { user } = useAuth();
   const [newDescription, setNewDescription] = useState("");
   const [adding, setAdding] = useState(false);
   // Project chosen in the phone's New Task editor; the desktop row has no picker.
@@ -272,7 +274,7 @@ export function TasksColumn({
   }, [selectedIds, visibleTasks.length]);
 
   function startAdding() {
-    const { priorityGroupId, prtyOrdinal } = computeDefaultTaskPriority(tasks, priorityGroups);
+    const { priorityGroupId, prtyOrdinal } = computeDefaultTaskPriority(tasks, priorityGroups, user?.renumberInterval);
     setNewPriorityGroupId(priorityGroupId);
     setNewPrtyOrdinal(prtyOrdinal);
     setNewProjectId(defaultProjectId);

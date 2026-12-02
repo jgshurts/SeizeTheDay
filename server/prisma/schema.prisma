@@ -173,6 +173,8 @@ model Note {
   noteText    String?  @map("note_text")
   createdAt   DateTime @default(now()) @map("created_at")
   contextDate DateTime @map("context_date") @db.Date
+  // Free-form labels, stored lowercase (see lib/noteTags.ts).
+  tags        String[] @default([])
 
   owner        User     @relation(fields: [ownerId], references: [id])
   project      Project? @relation(fields: [projectId], references: [id])

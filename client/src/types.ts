@@ -97,6 +97,7 @@ export interface Note {
   noteText: string | null;
   createdAt: string;
   contextDate: string;
+  tags: string[];
   project: Project | null;
 }
 

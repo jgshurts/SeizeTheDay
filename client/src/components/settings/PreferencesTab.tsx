@@ -6,7 +6,7 @@ import type { User } from "../../types";
 const INTERVALS = [1, 2, 3, 4];
 
 function exampleFor(interval: number): string {
-  return [0, 1, 2, 3, 4].map((i) => 1 + i * interval).join(", ") + ", ...";
+  return [0, 1, 2, 3, 4].map((i) => (i + 1) * interval).join(", ") + ", ...";
 }
 
 export function PreferencesTab() {
@@ -33,8 +33,8 @@ export function PreferencesTab() {
       <div>
         <h3 className="mb-1 text-sm font-semibold text-slate-700">Renumber interval</h3>
         <p className="mb-2 text-sm text-slate-500">
-          How far apart priorities are spaced when a day is renumbered (the Renumber button, and
-          after tasks are moved onto a day).
+          The starting number and spacing of priorities: used when a day is renumbered (the Renumber
+          button, and after tasks are moved onto a day) and for the number given to a new task.
         </p>
         <div className="space-y-1">
           {INTERVALS.map((n) => (

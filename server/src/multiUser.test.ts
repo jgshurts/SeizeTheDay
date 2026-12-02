@@ -70,6 +70,54 @@ async function createNote(as: ReturnType<typeof withToken>, noteText = "a note")
   return res.body as { id: string; shortRef: string };
 }
 
+describe("note search", () => {
+  it("filters the user's own notes by keywords, date range and project, newest first", async () => {
+    const mk = (as: ReturnType<typeof withToken>, contextDate: string, noteText: string) =>
+      as.post("/api/notes", { contextDate, noteText });
+    await mk(asMember(), "2026-10-01", "Budget meeting notes");
+    await mk(asMember(), "2026-10-10", "Budget review with Sam");
+    await mk(asMember(), "2026-10-20", "Lunch ideas");
+    await mk(asAdmin(), "2026-10-10", "Budget secret");
+
+    const texts = async (qs: string) =>
+      (await asMember().get(`/api/notes/search?${qs}`)).body.map((n: { noteText: string }) => n.noteText);
+
+    expect(await texts("")).toEqual(["Lunch ideas", "Budget review with Sam", "Budget meeting notes"]);
+    expect(await texts("q=budget")).toEqual(["Budget review with Sam", "Budget meeting notes"]);
+    expect(await texts("q=budget sam")).toEqual(["Budget review with Sam"]);
+    expect(await texts('q="review with"')).toEqual(["Budget review with Sam"]);
+    expect(await texts("startDate=2026-10-05&endDate=2026-10-15")).toEqual(["Budget review with Sam"]);
+    expect(await texts("order=asc")).toEqual(["Budget meeting notes", "Budget review with Sam", "Lunch ideas"]);
+    expect((await asMember().get("/api/notes/search?startDate=nope")).status).toBe(400);
+  });
+
+  it("stores normalized tags and searches by them (all tags must match)", async () => {
+    const mk = async (as: ReturnType<typeof withToken>, noteText: string, tags: string[]) =>
+      (await as.post("/api/notes", { contextDate: DAY, noteText, tags })).body;
+    const a = await mk(asMember(), "one", ["#Work", " Q4 plan ", "work"]);
+    await mk(asMember(), "two", ["work"]);
+    await mk(asMember(), "three", []);
+    await mk(asAdmin(), "other", ["work"]);
+    expect(a.tags).toEqual(["work", "q4-plan"]);
+
+    const texts = async (qs: string) =>
+      (await asMember().get(`/api/notes/search?${qs}`)).body.map((n: { noteText: string }) => n.noteText).sort();
+    expect(await texts("tags=work")).toEqual(["one", "two"]);
+    expect(await texts("tags=Work,q4-plan")).toEqual(["one"]);
+    expect(await texts("tags=nope")).toEqual([]);
+
+    const patched = await asMember().patch(`/api/notes/${a.id}`, { tags: ["later"] });
+    expect(patched.body.tags).toEqual(["later"]);
+    expect((await asMember().patch(`/api/notes/${a.id}`, { tags: [1] })).status).toBe(400);
+
+    const list = await asMember().get("/api/notes/tags");
+    expect(list.body).toEqual([
+      { tag: "later", count: 1 },
+      { tag: "work", count: 1 },
+    ]);
+  });
+});
+
 describe("task isolation", () => {
   it("keeps each user's tasks out of every other user's lists", async () => {
     await createTask(asAdmin(), { description: "admin secret" });
@@ -119,8 +167,8 @@ describe("task isolation", () => {
 
     const ordinalOf = async (id: string) =>
       (await prisma.task.findUnique({ where: { id: BigInt(id) } }))?.prtyOrdinal;
-    // Original order preserved, spaced 1, 4, 7 rather than 1, 2, 3.
-    expect([await ordinalOf(early.id), await ordinalOf(mid.id), await ordinalOf(late.id)]).toEqual([1, 4, 7]);
+    // Original order preserved, spaced 3, 6, 9 rather than 1, 2, 3.
+    expect([await ordinalOf(early.id), await ordinalOf(mid.id), await ordinalOf(late.id)]).toEqual([3, 6, 9]);
     expect(await ordinalOf(done.id)).toBe(5);
   });
 });

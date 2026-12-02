@@ -3,6 +3,7 @@ import { Modal } from "./Modal";
 import { api } from "../lib/api";
 import { toLocalDateKey } from "../lib/date";
 import { parseBulletTasks } from "../lib/extractTasks";
+import { useAuth } from "../context/AuthContext";
 import { computeDefaultTaskPriority } from "../lib/taskDefaults";
 import type { Note, PriorityGroup, Task } from "../types";
 
@@ -20,6 +21,7 @@ export function ExtractTasksDialog({
   onDone: () => void;
   onClose: () => void;
 }) {
+  const { user } = useAuth();
   const prefix = note.shortRef ? `@${note.shortRef} ` : "";
   const descriptions = [...new Set(parseBulletTasks(note.noteText).map((l) => prefix + l))];
   const [date, setDate] = useState(() => toLocalDateKey(new Date()));
@@ -69,7 +71,7 @@ export function ExtractTasksDialog({
       const priorityGroups = await api.get<PriorityGroup[]>("/priority-groups");
       const tasks = [...(dateTasks ?? [])];
       for (const description of lines) {
-        const { priorityGroupId, prtyOrdinal } = computeDefaultTaskPriority(tasks, priorityGroups);
+        const { priorityGroupId, prtyOrdinal } = computeDefaultTaskPriority(tasks, priorityGroups, user?.renumberInterval);
         const task = await api.post<Task>("/tasks", {
           description,
           datePlanned: date,

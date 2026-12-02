@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { StickyNotePlus } from "lucide-react";
+import { Library, StickyNotePlus } from "lucide-react";
 import { api } from "../lib/api";
 import { useIsMobile } from "../lib/useIsMobile";
 import { MobileTextEditor } from "./MobileTextEditor";
@@ -9,7 +9,7 @@ import { NoteRefPill } from "./NoteRefPill";
 import { NoteDialog } from "./NoteDialog";
 import { forgetCachedNoteRef } from "../lib/noteRefCache";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
-import { ColumnHeader, ADD_BUTTON_CLASS } from "./ColumnHeader";
+import { ColumnHeader, ADD_BUTTON_CLASS, ICON_BUTTON_CLASS } from "./ColumnHeader";
 import type { Note, Project } from "../types";
 
 const NONE = "";
@@ -117,6 +117,15 @@ function NoteTile({
           <span className="text-slate-400">Click to add note text...</span>
         )}
       </div>
+      {note.tags.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {note.tags.map((tag) => (
+            <span key={tag} className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
       {clipped && (
         <span className="mt-1 self-end text-xs font-medium text-indigo-600">Show full note →</span>
       )}
@@ -135,6 +144,7 @@ interface NotesColumnProps {
   refreshKey: number;
   // Called after a note's "Extract tasks" adds tasks.
   onTasksAdded: () => void;
+  onOpenAllNotes: () => void;
   subBannerColor: string | null | undefined;
 }
 
@@ -145,6 +155,7 @@ export function NotesColumn({
   defaultProjectId,
   refreshKey,
   onTasksAdded,
+  onOpenAllNotes,
   subBannerColor,
 }: NotesColumnProps) {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -200,9 +211,20 @@ export function NotesColumn({
   return (
     <section className="flex h-full min-h-0 flex-col">
       <ColumnHeader label="Notes" color={subBannerColor}>
-        <button type="button" onClick={addNote} className={ADD_BUTTON_CLASS}>
-          <StickyNotePlus size={16} /> New Note
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onOpenAllNotes}
+            title="All Notes"
+            aria-label="All Notes"
+            className={ICON_BUTTON_CLASS}
+          >
+            <Library size={16} />
+          </button>
+          <button type="button" onClick={addNote} className={ADD_BUTTON_CLASS}>
+            <StickyNotePlus size={16} /> New Note
+          </button>
+        </div>
       </ColumnHeader>
 
       <div className="grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] content-start gap-2 overflow-y-auto">

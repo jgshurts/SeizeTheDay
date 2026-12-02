@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarClock, ChevronDown, ChevronLeft, ChevronRight, LogOut, RefreshCw, Settings } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronLeft, ChevronRight, LogOut, Printer, RefreshCw, Settings } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { addDays, formatShortDate, formatWeekday, toLocalDateKey } from "../lib/date";
 import { readableTextColor } from "../lib/color";
@@ -11,6 +11,7 @@ interface BannerProps {
   activeDate: string;
   onDateChange: (date: string) => void;
   onOpenSettings: () => void;
+  onOpenPlannerPage: () => void;
   showSchedule: boolean;
   onShowScheduleChange: (show: boolean) => void;
   projects: Project[];
@@ -23,6 +24,7 @@ export function Banner({
   activeDate,
   onDateChange,
   onOpenSettings,
+  onOpenPlannerPage,
   showSchedule,
   onShowScheduleChange,
   projects,
@@ -155,6 +157,15 @@ export function Banner({
           }`}
         >
           <CalendarClock size={compact ? 16 : 18} />
+        </button>
+        <button
+          type="button"
+          aria-label="Print Planner Page"
+          title="Print Planner Page"
+          onClick={onOpenPlannerPage}
+          className={`rounded text-white hover:bg-emerald-700 ${compact ? "p-0.5" : "p-1"}`}
+        >
+          <Printer size={compact ? 16 : 18} />
         </button>
         <button
           type="button"

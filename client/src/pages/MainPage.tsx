@@ -3,6 +3,8 @@ import type { CSSProperties } from "react";
 import { Banner } from "../components/Banner";
 import { ManageTasksDialog } from "../components/ManageTasksDialog";
 import { UnfinishedTasksDialog } from "../components/UnfinishedTasksDialog";
+import { NotesBrowserDialog } from "../components/NotesBrowserDialog";
+import { PlannerPageDialog } from "../components/PlannerPageDialog";
 import { TaskReportDialog } from "../components/TaskReportDialog";
 import { SearchTasksDialog } from "../components/SearchTasksDialog";
 import { TasksColumn } from "../components/TasksColumn";
@@ -93,6 +95,8 @@ export function MainPage() {
   const [unfinishedTasksOpen, setUnfinishedTasksOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [plannerOpen, setPlannerOpen] = useState(false);
+  const [allNotesOpen, setAllNotesOpen] = useState(false);
   // A note opened from an @REF link in the Tasks column -- likely written on
   // a different day, so it lives here rather than in NotesColumn's list.
   const [refNote, setRefNote] = useState<Note | null>(null);
@@ -230,7 +234,7 @@ export function MainPage() {
   }, [isDraggingSplit]);
 
   async function addTask(description: string, opts?: { projectId?: string | null }) {
-    const { priorityGroupId, prtyOrdinal } = computeDefaultTaskPriority(tasks, priorityGroups);
+    const { priorityGroupId, prtyOrdinal } = computeDefaultTaskPriority(tasks, priorityGroups, user?.renumberInterval);
     const task = await api.post<Task>("/tasks", {
       description,
       datePlanned: activeDate,
@@ -360,6 +364,7 @@ export function MainPage() {
       defaultProjectId={defaultProjectId}
       refreshKey={notesRefreshKey}
       onTasksAdded={fetchTasks}
+      onOpenAllNotes={() => setAllNotesOpen(true)}
       subBannerColor={user?.themeSubBannerColor}
     />
   );
@@ -386,6 +391,7 @@ export function MainPage() {
           activeDate={activeDate}
           onDateChange={setActiveDate}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenPlannerPage={() => setPlannerOpen(true)}
           showSchedule={showSchedule}
           onShowScheduleChange={setShowSchedule}
           projects={projects}
@@ -498,6 +504,15 @@ export function MainPage() {
             onClose={() => setRefNote(null)}
           />
         )}
+        {allNotesOpen && (
+          <NotesBrowserDialog
+            projects={pickableProjects}
+            onNotesChanged={() => setNotesRefreshKey((k) => k + 1)}
+            onTasksAdded={fetchTasks}
+            onClose={() => setAllNotesOpen(false)}
+          />
+        )}
+        {plannerOpen && <PlannerPageDialog initialDate={activeDate} onClose={() => setPlannerOpen(false)} />}
         {reportOpen && <TaskReportDialog projects={projects} onClose={() => setReportOpen(false)} />}
         {searchOpen && (
           <SearchTasksDialog
