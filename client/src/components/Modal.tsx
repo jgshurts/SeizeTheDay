@@ -42,7 +42,7 @@ export function Modal({ title, onClose, children, maxWidthClassName = "max-w-2xl
             <X size={18} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
       </div>
     </div>
   );

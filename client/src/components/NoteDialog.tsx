@@ -176,7 +176,7 @@ export function NoteDialog({
             // Let ordinary links in the note open without also starting an edit.
             if (!(e.target as HTMLElement).closest("a")) startEdit();
           }}
-          className="prose prose-sm max-w-none cursor-text rounded p-1 hover:bg-black/5"
+          className="prose prose-sm max-h-[60vh] min-h-0 max-w-none cursor-text overflow-y-auto rounded p-1 pb-6 hover:bg-black/5"
         >
           {note.noteText ? (
             <NoteMarkdown text={note.noteText} highlight={highlight} />
