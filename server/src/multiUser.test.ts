@@ -437,3 +437,216 @@ describe("password sign-in", () => {
     expect(JSON.stringify(users)).not.toMatch(/passwordHash|\$2[aby]\$/);
   });
 });
+
+describe("project lists and single-task read", () => {
+  async function projectWithItems() {
+    const projectId = (await asAdmin().post("/api/projects", { name: "P" })).body.id as string;
+    const early = await createTask(asAdmin(), { description: "early", datePlanned: "2026-01-05", projectId });
+    const late = await createTask(asAdmin(), { description: "late", datePlanned: "2026-12-05", projectId });
+    await createTask(asAdmin(), { description: "no project" });
+    await asAdmin().post("/api/notes", { contextDate: DAY, noteText: "in project", projectId });
+    await createNote(asAdmin(), "elsewhere");
+    return { projectId, early, late };
+  }
+
+  it("lists a project's tasks across dates, oldest first", async () => {
+    const { projectId } = await projectWithItems();
+    const res = await asAdmin().get(`/api/projects/${projectId}/tasks`);
+    expect(res.status).toBe(200);
+    expect(res.body.map((t: { description: string }) => t.description)).toEqual(["early", "late"]);
+  });
+
+  it("lists only a project's notes", async () => {
+    const { projectId } = await projectWithItems();
+    const res = await asAdmin().get(`/api/projects/${projectId}/notes`);
+    expect(res.body.map((n: { noteText: string }) => n.noteText)).toEqual(["in project"]);
+  });
+
+  it("treats another user's project as not found", async () => {
+    const { projectId } = await projectWithItems();
+    expect((await asMember().get(`/api/projects/${projectId}/tasks`)).status).toBe(404);
+    expect((await asMember().get(`/api/projects/${projectId}/notes`)).status).toBe(404);
+  });
+
+  it("reads one task by id for its owner only", async () => {
+    const { early } = await projectWithItems();
+    const ok = await asAdmin().get(`/api/tasks/${early.id}`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.description).toBe("early");
+    expect((await asMember().get(`/api/tasks/${early.id}`)).status).toBe(404);
+    expect((await asAdmin().get("/api/tasks/999999")).status).toBe(404);
+  });
+});
+
+describe("API tokens", () => {
+  async function mintToken(as: ReturnType<typeof withToken>, scope: "read" | "full" = "full") {
+    const res = await as.post(`/api/auth/api-tokens/${scope}`);
+    expect(res.status).toBe(201);
+    return res.body.token as string;
+  }
+  const bearer = (token: string) => withToken(token);
+
+  it("authenticates as the owning user only", async () => {
+    const adminApi = bearer(await mintToken(asAdmin()));
+    const task = await createTask(asAdmin(), { description: "mine" });
+    expect((await adminApi.get(`/api/tasks/${task.id}`)).body.description).toBe("mine");
+
+    const memberApi = bearer(await mintToken(asMember()));
+    expect((await memberApi.get(`/api/tasks/${task.id}`)).status).toBe(404);
+  });
+
+  it("lets a full token write and a read token only read", async () => {
+    const full = bearer(await mintToken(asAdmin(), "full"));
+    const read = bearer(await mintToken(asAdmin(), "read"));
+
+    const created = await full.post("/api/tasks", { description: "via api", datePlanned: DAY });
+    expect(created.status).toBe(201);
+    const id = created.body.id as string;
+
+    expect((await read.get(`/api/tasks/${id}`)).status).toBe(200);
+    expect((await read.post("/api/tasks", { description: "x", datePlanned: DAY })).status).toBe(403);
+    expect((await read.patch(`/api/tasks/${id}`, { description: "x" })).status).toBe(403);
+    expect((await read.delete(`/api/tasks/${id}`)).status).toBe(403);
+    expect((await read.get(`/api/tasks/${id}`)).body.description).toBe("via api");
+
+    expect((await full.delete(`/api/tasks/${id}`)).status).toBe(204);
+  });
+
+  it("keeps the two scopes independent", async () => {
+    const full = await mintToken(asAdmin(), "full");
+    const read = await mintToken(asAdmin(), "read");
+    expect(full).toMatch(/^std_rw_/);
+    expect(read).toMatch(/^std_ro_/);
+
+    await mintToken(asAdmin(), "read");
+    expect((await bearer(read).get("/api/projects")).status).toBe(401);
+    expect((await bearer(full).get("/api/projects")).status).toBe(200);
+  });
+
+  it("never stores the raw token, and reports status without it", async () => {
+    const token = await mintToken(asAdmin(), "read");
+    const rows = await prisma.apiToken.findMany();
+    expect(JSON.stringify(rows, (_k, v) => (typeof v === "bigint" ? v.toString() : v))).not.toContain(token);
+
+    const status = (await asAdmin().get("/api/auth/api-tokens")).body;
+    expect(status.read.exists).toBe(true);
+    expect(status.full.exists).toBe(false);
+    expect(JSON.stringify(status)).not.toContain(token);
+  });
+
+  it("stops working once deleted", async () => {
+    const token = await mintToken(asAdmin(), "full");
+    expect((await asAdmin().delete("/api/auth/api-tokens/full")).status).toBe(204);
+    expect((await bearer(token).get("/api/projects")).status).toBe(401);
+    expect((await asAdmin().get("/api/auth/api-tokens")).body.full.exists).toBe(false);
+  });
+
+  it("rejects made-up tokens and unknown scopes", async () => {
+    expect((await bearer("std_nope").get("/api/projects")).status).toBe(401);
+    expect((await asAdmin().post("/api/auth/api-tokens/admin")).status).toBe(404);
+  });
+
+  it("cannot manage tokens or users, even when full", async () => {
+    const api = bearer(await mintToken(asAdmin(), "full"));
+    expect((await api.post("/api/auth/api-tokens/full")).status).toBe(403);
+    expect((await api.delete("/api/auth/api-tokens/full")).status).toBe(403);
+    expect((await api.get("/api/users")).status).toBe(403);
+  });
+
+  it("records last use", async () => {
+    const token = await mintToken(asAdmin(), "read");
+    await bearer(token).get("/api/projects");
+    expect((await asAdmin().get("/api/auth/api-tokens")).body.read.lastUsedAt).not.toBeNull();
+  });
+});
+
+describe("ingest tokens and the MCP endpoint", () => {
+  async function mint(scope: "read" | "full" | "ingest") {
+    const res = await asAdmin().post(`/api/auth/api-tokens/${scope}`);
+    expect(res.status).toBe(201);
+    return res.body.token as string;
+  }
+
+  // Calls an MCP tool over the Streamable HTTP endpoint.
+  async function callTool(token: string, name: string, args: object = {}) {
+    const res = await request(app)
+      .post("/mcp")
+      .set("Authorization", `Bearer ${token}`)
+      .set("Accept", "application/json, text/event-stream")
+      .send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+    return res;
+  }
+  const textOf = (res: { body: { result?: { content: { text: string }[] } } }) =>
+    JSON.parse(res.body.result!.content[0].text);
+
+  it("lets an ingest token create but not read back, edit or delete", async () => {
+    const ingest = withToken(await mint("ingest"));
+    expect((await ingest.get("/api/projects")).status).toBe(200);
+    const created = await ingest.post("/api/tasks", { description: "from agent", datePlanned: DAY });
+    expect(created.status).toBe(201);
+    expect((await ingest.post("/api/notes", { contextDate: DAY, noteText: "summary" })).status).toBe(201);
+
+    const id = created.body.id as string;
+    expect((await ingest.get(`/api/tasks/${id}`)).status).toBe(403);
+    expect((await ingest.patch(`/api/tasks/${id}`, { description: "x" })).status).toBe(403);
+    expect((await ingest.delete(`/api/tasks/${id}`)).status).toBe(403);
+    expect((await ingest.get("/api/tasks/search?q=agent")).status).toBe(403);
+    expect((await ingest.get("/api/users")).status).toBe(403);
+    expect((await ingest.post("/api/auth/api-tokens/full")).status).toBe(403);
+  });
+
+  it("won't let an ingest token delegate a task to someone else", async () => {
+    const ingest = withToken(await mint("ingest"));
+    const res = await ingest.post("/api/tasks", {
+      description: "x",
+      datePlanned: DAY,
+      assigneeId: ids.member.toString(),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("creates a task and a note through MCP, for the token's user only", async () => {
+    const token = await mint("ingest");
+    const t = await callTool(token, "create_task", { description: "email todo", date: DAY });
+    expect(t.status).toBe(200);
+    const taskId = textOf(t).id as string;
+    const n = await callTool(token, "create_note", { date: DAY, text: "Daily summary", tags: ["email"] });
+    expect(textOf(n).id).toBeDefined();
+
+    const day = await callTool(token, "list_tasks_for_day", { date: DAY });
+    expect(textOf(day).map((x: { id: string }) => x.id)).toContain(taskId);
+    const notes = await callTool(token, "list_notes_for_day", { date: DAY });
+    expect(textOf(notes)[0].preview).toBe("Daily summary");
+
+    // Landed on the admin's list, and nobody else's.
+    expect((await asAdmin().get(`/api/tasks/${taskId}`)).body.description).toBe("email todo");
+    expect((await asMember().get(`/api/tasks?date=${DAY}`)).body).toEqual([]);
+  });
+
+  it("reports validation problems as tool errors", async () => {
+    const token = await mint("ingest");
+    const res = await callTool(token, "create_task", { description: "x", date: DAY, projectId: "99999" });
+    expect(res.body.result.isError).toBe(true);
+    expect(res.body.result.content[0].text).toMatch(/project/i);
+  });
+
+  it("exposes no edit or delete tools", async () => {
+    const token = await mint("ingest");
+    const res = await request(app)
+      .post("/mcp")
+      .set("Authorization", `Bearer ${token}`)
+      .set("Accept", "application/json, text/event-stream")
+      .send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    const names = res.body.result.tools.map((t: { name: string }) => t.name).sort();
+    expect(names).toEqual(["create_note", "create_task", "list_notes_for_day", "list_projects", "list_tasks_for_day"]);
+  });
+
+  it("refuses MCP callers that aren't ingest or full tokens", async () => {
+    for (const token of [await mint("read"), adminToken]) {
+      const res = await callTool(token, "list_projects");
+      expect(res.status).toBe(403);
+    }
+    expect((await callTool("std_nope", "list_projects")).status).toBe(401);
+    expect((await request(app).post("/mcp").send({})).status).toBe(401);
+  });
+});

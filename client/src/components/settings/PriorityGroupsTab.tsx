@@ -57,6 +57,7 @@ export function PriorityGroupsTab() {
       <table className="w-full text-sm">
         <thead className="text-left text-slate-500">
           <tr>
+            <th className="w-12 px-2 py-1" title="Priority group ID, as used by the API">ID</th>
             <th className="w-16 px-2 py-1">Prty</th>
             <th className="w-16 px-2 py-1">Code</th>
             <th className="px-2 py-1">Description</th>
@@ -66,6 +67,9 @@ export function PriorityGroupsTab() {
         <tbody>
           {groups.map((g) => (
             <tr key={g.id} className="border-t border-slate-100">
+              <td className="px-2 py-1 font-mono text-xs text-slate-500">
+                <span className="select-all">{g.id}</span>
+              </td>
               <td className="px-2 py-1">
                 <input
                   type="number"
@@ -102,6 +106,7 @@ export function PriorityGroupsTab() {
             </tr>
           ))}
           <tr className="border-t border-slate-200">
+            <td className="px-2 py-1" />
             <td className="px-2 py-1">
               <input
                 type="number"

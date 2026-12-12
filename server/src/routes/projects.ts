@@ -3,7 +3,8 @@ import { prisma } from "../lib/prisma";
 import { requireAuth, AuthedRequest } from "../middleware/requireAuth";
 import { asyncHandler } from "../lib/asyncHandler";
 import { handlePrismaError } from "../lib/prismaErrors";
-import { currentUserId } from "../lib/access";
+import { currentUserId, visibleTasksWhere } from "../lib/access";
+import { INCOMPLETE_FILTER, TASK_INCLUDE } from "./tasks";
 
 export const projectsRouter = Router();
 projectsRouter.use(requireAuth);
@@ -95,5 +96,59 @@ projectsRouter.delete(
     } catch (err) {
       handlePrismaError(err, res);
     }
+  }),
+);
+
+// Page size for the per-project lists below: bounded so one big project
+// can't return its whole history in a single response.
+function pageParams(query: Record<string, unknown>) {
+  const limit = Math.min(Math.max(Number(query.limit) || 200, 1), 500);
+  const offset = Math.max(Number(query.offset) || 0, 0);
+  return { take: limit, skip: offset };
+}
+
+// Every task in one of the user's projects, on any date, oldest plan first.
+// ?includeCompleted=false hides finished ones; ?limit and ?offset page.
+projectsRouter.get(
+  "/:id(\\d+)/tasks",
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const project = await findOwnProject(req);
+    if (!project) {
+      res.status(404).json({ error: "Project not found" });
+      return;
+    }
+    const tasks = await prisma.task.findMany({
+      where: {
+        AND: [
+          visibleTasksWhere(currentUserId(req)),
+          { projectId: project.id },
+          req.query.includeCompleted === "false" ? INCOMPLETE_FILTER : {},
+        ],
+      },
+      include: TASK_INCLUDE,
+      orderBy: [{ datePlanned: "asc" }, { priorityGroup: { prty: "asc" } }, { prtyOrdinal: "asc" }, { id: "asc" }],
+      ...pageParams(req.query),
+    });
+    res.json(tasks);
+  }),
+);
+
+// Every note in one of the user's projects, in the order they were written
+// on the planner (context date, then creation time).
+projectsRouter.get(
+  "/:id(\\d+)/notes",
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const project = await findOwnProject(req);
+    if (!project) {
+      res.status(404).json({ error: "Project not found" });
+      return;
+    }
+    const notes = await prisma.note.findMany({
+      where: { ownerId: currentUserId(req), projectId: project.id },
+      include: { project: true },
+      orderBy: [{ contextDate: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      ...pageParams(req.query),
+    });
+    res.json(notes);
   }),
 );

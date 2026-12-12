@@ -118,6 +118,7 @@ export function StatusesTab() {
         <thead className="text-left text-slate-500">
           <tr>
             <th className="w-6 px-1 py-1" />
+            <th className="w-12 px-2 py-1" title="Status ID, as used by the API">ID</th>
             <th className="w-16 px-2 py-1">Code</th>
             <th className="w-16 px-2 py-1">Default?</th>
             <th className="px-2 py-1">Complete?</th>
@@ -140,6 +141,9 @@ export function StatusesTab() {
             >
               <td className="cursor-grab px-1 py-1 text-slate-400 active:cursor-grabbing">
                 <GripVertical size={16} />
+              </td>
+              <td className="px-2 py-1 font-mono text-xs text-slate-500">
+                <span className="select-all">{s.id}</span>
               </td>
               <td className="px-2 py-1">
                 <input
@@ -209,6 +213,7 @@ export function StatusesTab() {
           ))}
           <tr className="border-t border-slate-200">
             <td className="px-1 py-1" />
+            <td className="px-2 py-1" />
             <td className="px-2 py-1">
               <input
                 value={draftCode}

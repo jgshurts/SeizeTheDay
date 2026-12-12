@@ -19,7 +19,7 @@ tasksRouter.use(requireAuth);
 // owner/assignee are trimmed to what the delegation marker needs, rather
 // than every user column (theme images included).
 const TASK_USER_SELECT = { select: { id: true, nickname: true } } as const;
-const TASK_INCLUDE = {
+export const TASK_INCLUDE = {
   status: true,
   priorityGroup: true,
   blockerNote: true,
@@ -30,7 +30,7 @@ const TASK_INCLUDE = {
 
 // "Incomplete" everywhere in this file means the same thing: no status at
 // all, or an explicit status not flagged isComplete.
-const INCOMPLETE_FILTER = { OR: [{ status: null }, { status: { isComplete: false } }] };
+export const INCOMPLETE_FILTER = { OR: [{ status: null }, { status: { isComplete: false } }] };
 
 // Default sort order: status.ordinal (lets completed statuses sort to the
 // bottom regardless of their code), priorityGroup.prty, then the task's own
@@ -180,6 +180,21 @@ async function isExistingUserId(value: unknown): Promise<boolean> {
     return false;
   }
 }
+
+// A single task, by id. Same visibility as the list: the owner and the
+// assignee of a delegated task can read it; anyone else gets 404 (not 403,
+// so ids can't be probed for existence).
+tasksRouter.get("/:id(\\d+)", asyncHandler(async (req: AuthedRequest, res) => {
+  const task = await prisma.task.findFirst({
+    where: { AND: [{ id: BigInt(req.params.id) }, visibleTasksWhere(currentUserId(req))] },
+    include: TASK_INCLUDE,
+  });
+  if (!task) {
+    res.status(404).json({ error: "Task not found" });
+    return;
+  }
+  res.json(task);
+}));
 
 tasksRouter.post("/", asyncHandler(async (req: AuthedRequest, res) => {
   const { description, datePlanned, projectId, priorityGroupId, statusId, prtyOrdinal, assigneeId } =

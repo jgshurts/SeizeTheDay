@@ -45,3 +45,16 @@ export function newInvite(): { token: string; tokenHash: string; expiresAt: Date
   const token = crypto.randomBytes(32).toString("base64url");
   return { token, tokenHash: hashInviteToken(token), expiresAt: new Date(Date.now() + INVITE_TTL_MS) };
 }
+
+// Integration API tokens. The prefix makes them recognisable (and lets the
+// auth middleware tell them from a login JWT without trying both); the 256
+// random bits are why a plain SHA-256 is enough to store -- there is nothing
+// to brute-force, unlike a human-chosen password. The scope part of the
+// prefix is only a label for humans: the stored scope is what's enforced.
+export const API_TOKEN_PREFIX = "std_";
+const SCOPE_LABEL = { READ: "ro", FULL: "rw", INGEST: "in" } as const;
+
+export function newApiToken(scope: "READ" | "FULL" | "INGEST"): { token: string; tokenHash: string } {
+  const token = `${API_TOKEN_PREFIX}${SCOPE_LABEL[scope]}_${crypto.randomBytes(32).toString("base64url")}`;
+  return { token, tokenHash: hashInviteToken(token) };
+}

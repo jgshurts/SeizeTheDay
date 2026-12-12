@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
+import { ApiTokensSection } from "./ApiTokensSection";
 
 const MIN_PASSWORD_LENGTH = 10;
 
@@ -41,6 +42,7 @@ export function AccountTab() {
   const inputClass = "w-full rounded border border-slate-300 px-2 py-1";
 
   return (
+    <div>
     <form onSubmit={submit} className="max-w-sm space-y-3">
       <h3 className="font-medium text-slate-700">Change password</h3>
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -87,5 +89,7 @@ export function AccountTab() {
         Change password
       </button>
     </form>
+    <ApiTokensSection />
+    </div>
   );
 }

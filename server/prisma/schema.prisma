@@ -60,6 +60,8 @@ model User {
   eventProjectTags EventProjectTag[]
   recurringTasks   RecurringTask[]
 
+  apiTokens ApiToken[]
+
   @@map("users")
 }
 
@@ -229,4 +231,33 @@ model RecurringTask {
   tasks         Task[]
 
   @@map("recurring_tasks")
+}
+
+enum ApiTokenScope {
+  READ
+  FULL
+  // Create-only, for an agent that reads untrusted input (email): can add
+  // tasks and notes and read what it needs to avoid duplicates, but can't
+  // edit or delete anything. See INGEST_ALLOWED in requireAuth.
+  INGEST
+}
+
+// Integration API tokens: each user has at most one READ (GET only), one
+// FULL (everything a login can do except managing tokens and users) and one
+// INGEST (create-only, see above). Only
+// the SHA-256 of a token is stored -- the raw value is shown once, when it's
+// created -- so a database leak doesn't hand out working tokens. Replacing a
+// token overwrites the hash, which revokes the old one at once.
+model ApiToken {
+  id         BigInt        @id @default(autoincrement())
+  userId     BigInt        @map("user_id")
+  scope      ApiTokenScope
+  tokenHash  String        @unique @map("token_hash")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  lastUsedAt DateTime?     @map("last_used_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, scope])
+  @@map("api_tokens")
 }

@@ -72,6 +72,7 @@ export function ProjectsTab() {
       <table className="w-full text-sm">
         <thead className="text-left text-slate-500">
           <tr>
+            <th className="w-12 px-2 py-1" title="Project ID, as used by the API">ID</th>
             <th className="w-40 px-2 py-1">Name</th>
             <th className="px-2 py-1">Description</th>
             <th className="w-16 px-2 py-1">Color</th>
@@ -81,6 +82,9 @@ export function ProjectsTab() {
         <tbody>
           {projects.map((p) => (
             <tr key={p.id} className="border-t border-slate-100">
+              <td className="px-2 py-1 font-mono text-xs text-slate-500">
+                <span className="select-all">{p.id}</span>
+              </td>
               <td className="px-2 py-1">
                 <input
                   defaultValue={p.name}
@@ -116,6 +120,7 @@ export function ProjectsTab() {
             </tr>
           ))}
           <tr className="border-t border-slate-200">
+            <td className="px-2 py-1" />
             <td className="px-2 py-1">
               <input
                 value={draftName}

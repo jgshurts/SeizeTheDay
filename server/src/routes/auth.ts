@@ -2,10 +2,10 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { prisma } from "../lib/prisma";
 import { signToken } from "../lib/auth";
-import { requireAuth, AuthedRequest } from "../middleware/requireAuth";
+import { requireAuth, requireSession, AuthedRequest } from "../middleware/requireAuth";
 import { asyncHandler } from "../lib/asyncHandler";
 import { userSelect } from "../lib/userSelect";
-import { hashInviteToken, hashPassword, passwordProblem, verifyPassword } from "../lib/password";
+import { hashInviteToken, hashPassword, newApiToken, passwordProblem, verifyPassword } from "../lib/password";
 
 export const authRouter = Router();
 
@@ -123,3 +123,68 @@ authRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
   }
   res.json(user);
 });
+
+// Integration API tokens: one READ, one FULL and one INGEST per user. Managing them
+// needs a real login session -- an API token can't mint, replace or revoke
+// tokens, even a FULL one.
+const TOKEN_SCOPES = { read: "READ", full: "FULL", ingest: "INGEST" } as const;
+
+function scopeParam(value: string) {
+  return TOKEN_SCOPES[value as keyof typeof TOKEN_SCOPES];
+}
+
+authRouter.get(
+  "/api-tokens",
+  requireAuth,
+  requireSession,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const rows = await prisma.apiToken.findMany({
+      where: { userId: BigInt(req.user!.userId) },
+      select: { scope: true, createdAt: true, lastUsedAt: true },
+    });
+    const status = (scope: "READ" | "FULL" | "INGEST") => {
+      const row = rows.find((r) => r.scope === scope);
+      return { exists: !!row, createdAt: row?.createdAt ?? null, lastUsedAt: row?.lastUsedAt ?? null };
+    };
+    res.json({ read: status("READ"), full: status("FULL"), ingest: status("INGEST") });
+  }),
+);
+
+// Creates the token for that scope, or replaces it (the old value stops
+// working immediately). The raw token is returned here and nowhere else.
+authRouter.post(
+  "/api-tokens/:scope",
+  requireAuth,
+  requireSession,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const scope = scopeParam(req.params.scope);
+    if (!scope) {
+      res.status(404).json({ error: "Scope must be 'read', 'full' or 'ingest'" });
+      return;
+    }
+    const userId = BigInt(req.user!.userId);
+    const { token, tokenHash } = newApiToken(scope);
+    const row = await prisma.apiToken.upsert({
+      where: { userId_scope: { userId, scope } },
+      create: { userId, scope, tokenHash },
+      update: { tokenHash, createdAt: new Date(), lastUsedAt: null },
+      select: { createdAt: true },
+    });
+    res.status(201).json({ token, scope: req.params.scope, createdAt: row.createdAt });
+  }),
+);
+
+authRouter.delete(
+  "/api-tokens/:scope",
+  requireAuth,
+  requireSession,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const scope = scopeParam(req.params.scope);
+    if (!scope) {
+      res.status(404).json({ error: "Scope must be 'read', 'full' or 'ingest'" });
+      return;
+    }
+    await prisma.apiToken.deleteMany({ where: { userId: BigInt(req.user!.userId), scope } });
+    res.status(204).send();
+  }),
+);

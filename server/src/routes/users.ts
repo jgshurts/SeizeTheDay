@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma";
-import { requireAuth, AuthedRequest } from "../middleware/requireAuth";
+import { requireAuth, requireSession, AuthedRequest } from "../middleware/requireAuth";
 import { asyncHandler } from "../lib/asyncHandler";
 import { handlePrismaError } from "../lib/prismaErrors";
 import { userDirectorySelect, userListSelect, userSelect } from "../lib/userSelect";
@@ -8,7 +8,7 @@ import { currentUserId, requireAdmin } from "../lib/access";
 import { hashPassword, newInvite, passwordProblem, verifyPassword } from "../lib/password";
 
 export const usersRouter = Router();
-usersRouter.use(requireAuth);
+usersRouter.use(requireAuth, requireSession);
 
 // Everyone can list users (to pick someone to delegate a task to); only
 // admins, who manage the list in Settings > Users, get the full details.

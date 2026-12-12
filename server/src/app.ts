@@ -10,6 +10,7 @@ import { usersRouter } from "./routes/users";
 import { projectsRouter } from "./routes/projects";
 import { calendarRouter } from "./routes/calendar";
 import { recurringTasksRouter } from "./routes/recurringTasks";
+import { mcpRouter } from "./routes/mcp";
 
 export const app = express();
 
@@ -30,7 +31,7 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 // API responses are per-user and may carry an X-Refreshed-Token header. If a
 // browser caches them, a 304 revalidation merges the stored response's old
 // refresh header into the new one, handing the client an expired token.
-app.use("/api", (_req, res, next) => {
+app.use(["/api", "/mcp"], (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 });
@@ -44,6 +45,9 @@ app.use("/api/users", usersRouter);
 app.use("/api/projects", projectsRouter);
 app.use("/api/calendar", calendarRouter);
 app.use("/api/recurring-tasks", recurringTasksRouter);
+
+// Remote MCP endpoint (create-only tools for an outside agent).
+app.use("/mcp", mcpRouter);
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
