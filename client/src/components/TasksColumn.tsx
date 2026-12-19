@@ -25,6 +25,7 @@ import { TaskActionsMenu } from "./TaskActionsMenu";
 import { StatusSelect } from "./StatusSelect";
 import { BulkEditDialog } from "./BulkEditDialog";
 import { MoveTaskDateDialog } from "./MoveTaskDateDialog";
+import { TaskContextMenu } from "./TaskContextMenu";
 import { NoteRefText } from "./NoteRefText";
 import { NoteRefBadge } from "./NoteRefBadge";
 import { ColumnHeader, ADD_BUTTON_CLASS, ICON_BUTTON_CLASS } from "./ColumnHeader";
@@ -177,6 +178,8 @@ function DelegationMarker({ task, currentUserId }: { task: Task; currentUserId: 
   );
 }
 
+const DESCRIPTION_LONG_PRESS_MS = 500;
+
 export function TasksColumn({
   activeDate,
   tasks,
@@ -219,8 +222,27 @@ export function TasksColumn({
   // Mobile: a row being dragged sideways to complete it (see swipe handlers).
   const [swipe, setSwipe] = useState<{ id: string; dx: number } | null>(null);
   const swipeStart = useRef<{ id: string; x: number; y: number; horizontal: boolean | null } | null>(null);
+  // Mobile: long press on a description opens that task's context menu.
+  const [contextMenuTaskId, setContextMenuTaskId] = useState<string | null>(null);
+  const longPressTimer = useRef<number | null>(null);
+  const longPressFired = useRef(false);
 
   const visibleTasks = tasks;
+
+  function startDescriptionLongPress(taskId: string) {
+    longPressFired.current = false;
+    longPressTimer.current = window.setTimeout(() => {
+      longPressFired.current = true;
+      // The browser's own long-press may already have selected text.
+      window.getSelection()?.removeAllRanges();
+      setContextMenuTaskId(taskId);
+    }, DESCRIPTION_LONG_PRESS_MS);
+  }
+
+  function cancelDescriptionLongPress() {
+    if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current);
+    longPressTimer.current = null;
+  }
 
   // One-step completion: the first "complete" status, or -- for a task that's
   // already complete -- back to the default (else first incomplete) status.
@@ -699,7 +721,39 @@ export function TasksColumn({
                     ) : (
                       <div className="group relative">
                         <div
-                          onClick={isOwner ? () => setEditingDescriptionId(task.id) : undefined}
+                          onClick={
+                            isOwner
+                              ? () => {
+                                  // The tap that ends a long press already
+                                  // opened the context menu.
+                                  if (longPressFired.current) {
+                                    longPressFired.current = false;
+                                    return;
+                                  }
+                                  setEditingDescriptionId(task.id);
+                                }
+                              : undefined
+                          }
+                          {...(isMobile
+                            ? {
+                                onTouchStart: () => startDescriptionLongPress(task.id),
+                                onTouchMove: cancelDescriptionLongPress,
+                                onTouchEnd: (e: React.TouchEvent) => {
+                                  cancelDescriptionLongPress();
+                                  // Releasing after a long press would otherwise
+                                  // synthesize a click onto the menu's overlay
+                                  // (now under the finger) and dismiss it.
+                                  if (longPressFired.current) e.preventDefault();
+                                },
+                                onTouchCancel: cancelDescriptionLongPress,
+                                onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+                              }
+                            : {})}
+                          style={
+                            isMobile
+                              ? { WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }
+                              : undefined
+                          }
                           className={`truncate rounded border border-transparent px-1 py-1 ${
                             task.project?.color ? "text-inherit" : "text-slate-800"
                           } ${
@@ -831,9 +885,29 @@ export function TasksColumn({
             task={movingTask}
             onMove={(date) => onUpdateTask(movingTask.id, { datePlanned: date })}
             onClose={() => setMovingTaskId(null)}
+            confirmLabel={isMobile ? "OK" : "Move"}
           />
         );
       })()}
+
+      {isMobile &&
+        (() => {
+          const contextTask = tasks.find((t) => t.id === contextMenuTaskId);
+          if (!contextTask) return null;
+          return (
+            <TaskContextMenu
+              task={contextTask}
+              onMoveToDate={() => setMovingTaskId(contextTask.id)}
+              onMoveToTomorrow={() => moveTaskToTomorrow(contextTask)}
+              onEditSeries={
+                contextTask.ownerId === currentUserId && contextTask.seriesId
+                  ? () => onEditSeries(contextTask.seriesId!)
+                  : undefined
+              }
+              onClose={() => setContextMenuTaskId(null)}
+            />
+          );
+        })()}
 
       {isMobile && adding && (
         <MobileTextEditor

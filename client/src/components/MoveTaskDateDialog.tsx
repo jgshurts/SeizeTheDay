@@ -8,9 +8,10 @@ interface MoveTaskDateDialogProps {
   task: Task;
   onMove: (date: string) => Promise<void>;
   onClose: () => void;
+  confirmLabel?: string;
 }
 
-export function MoveTaskDateDialog({ task, onMove, onClose }: MoveTaskDateDialogProps) {
+export function MoveTaskDateDialog({ task, onMove, onClose, confirmLabel = "Move" }: MoveTaskDateDialogProps) {
   const currentDate = task.datePlanned.slice(0, 10);
   const [date, setDate] = useState(() => defaultMoveDate(currentDate));
   const [moving, setMoving] = useState(false);
@@ -55,7 +56,7 @@ export function MoveTaskDateDialog({ task, onMove, onClose }: MoveTaskDateDialog
           disabled={moving}
           className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
         >
-          {moving ? "Moving..." : "Move"}
+          {moving ? "Moving..." : confirmLabel}
         </button>
       </div>
     </Modal>
