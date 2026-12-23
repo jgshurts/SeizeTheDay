@@ -89,6 +89,15 @@ export interface Task {
   assignee: { id: string; nickname: string };
 }
 
+export interface ChecklistItem {
+  id: string;
+  taskId: string;
+  label: string;
+  isDone: boolean;
+  position: number;
+  createdAt: string;
+}
+
 export interface Note {
   id: string;
   ownerId: string;

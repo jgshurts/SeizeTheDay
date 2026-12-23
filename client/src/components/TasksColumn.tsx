@@ -26,6 +26,7 @@ import { StatusSelect } from "./StatusSelect";
 import { BulkEditDialog } from "./BulkEditDialog";
 import { MoveTaskDateDialog } from "./MoveTaskDateDialog";
 import { TaskContextMenu } from "./TaskContextMenu";
+import { ChecklistPane } from "./ChecklistPane";
 import { NoteRefText } from "./NoteRefText";
 import { NoteRefBadge } from "./NoteRefBadge";
 import { ColumnHeader, ADD_BUTTON_CLASS, ICON_BUTTON_CLASS } from "./ColumnHeader";
@@ -226,8 +227,12 @@ export function TasksColumn({
   const [contextMenuTaskId, setContextMenuTaskId] = useState<string | null>(null);
   const longPressTimer = useRef<number | null>(null);
   const longPressFired = useRef(false);
+  // The task whose checklist is covering the column, if any.
+  const [listTaskId, setListTaskId] = useState<string | null>(null);
 
   const visibleTasks = tasks;
+  // Gone (and so closed) if the task leaves the day being viewed.
+  const listTask = tasks.find((t) => t.id === listTaskId);
 
   function startDescriptionLongPress(taskId: string) {
     longPressFired.current = false;
@@ -286,6 +291,7 @@ export function TasksColumn({
   // visible (tasks are already scoped to the Banner's project filter).
   useEffect(() => {
     setSelectedIds(new Set());
+    setListTaskId(null);
   }, [activeDate]);
 
   useEffect(() => {
@@ -312,6 +318,8 @@ export function TasksColumn({
   // a page intercept it at all.
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      // Task shortcuts shouldn't act on rows hidden under the checklist.
+      if (listTaskId) return;
       if (e.shiftKey && (e.metaKey || e.ctrlKey) && e.code === "KeyT") {
         e.preventDefault();
         moveSelectedToTomorrow();
@@ -328,7 +336,7 @@ export function TasksColumn({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [tasks, priorityGroups, selectedIds, activeDate]);
+  }, [tasks, priorityGroups, selectedIds, activeDate, listTaskId]);
 
   async function submitNewTask() {
     if (!newDescription.trim()) {
@@ -398,7 +406,7 @@ export function TasksColumn({
   }
 
   return (
-    <section className="flex h-full min-h-0 flex-col">
+    <section className="relative flex h-full min-h-0 flex-col">
       <ColumnHeader label="Tasks" color={subBannerColor}>
         <div className="flex flex-wrap items-center gap-1">
           <button
@@ -808,6 +816,7 @@ export function TasksColumn({
                             onMoveToTomorrow={() =>
                               inMultiSelect ? moveSelectedToTomorrow() : moveTaskToTomorrow(task)
                             }
+                            onOpenList={inMultiSelect ? undefined : () => setListTaskId(task.id)}
                             onBulkEdit={inMultiSelect ? () => setBulkEditOpen(true) : undefined}
                             onEditSeries={
                               isOwner && !inMultiSelect && task.seriesId
@@ -899,6 +908,7 @@ export function TasksColumn({
               task={contextTask}
               onMoveToDate={() => setMovingTaskId(contextTask.id)}
               onMoveToTomorrow={() => moveTaskToTomorrow(contextTask)}
+              onOpenList={() => setListTaskId(contextTask.id)}
               onEditSeries={
                 contextTask.ownerId === currentUserId && contextTask.seriesId
                   ? () => onEditSeries(contextTask.seriesId!)
@@ -908,6 +918,16 @@ export function TasksColumn({
             />
           );
         })()}
+
+      {listTask && (
+        <ChecklistPane
+          key={listTask.id}
+          task={listTask}
+          canEdit={listTask.ownerId === currentUserId}
+          headerColor={subBannerColor}
+          onClose={() => setListTaskId(null)}
+        />
+      )}
 
       {isMobile && adding && (
         <MobileTextEditor

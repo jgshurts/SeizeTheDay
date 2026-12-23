@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import { authRouter } from "./routes/auth";
 import { tasksRouter } from "./routes/tasks";
+import { checklistRouter } from "./routes/checklist";
 import { notesRouter } from "./routes/notes";
 import { statusesRouter } from "./routes/statuses";
 import { priorityGroupsRouter } from "./routes/priorityGroups";
@@ -38,6 +39,7 @@ app.use(["/api", "/mcp"], (_req, res, next) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/tasks", tasksRouter);
+app.use("/api/tasks/:taskId/checklist", checklistRouter);
 app.use("/api/notes", notesRouter);
 app.use("/api/statuses", statusesRouter);
 app.use("/api/priority-groups", priorityGroupsRouter);

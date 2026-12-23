@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, ListChecks, MoreVertical, Repeat, Trash2, UserRound } from "lucide-react";
+import { ArrowRight, CalendarClock, ListChecks, ListTodo, MoreVertical, Repeat, Trash2, UserRound } from "lucide-react";
 import type { UserSummary } from "../types";
 
 interface TaskActionsMenuProps {
@@ -8,6 +8,8 @@ interface TaskActionsMenuProps {
   onClose: () => void;
   onMoveToDate: () => void;
   onMoveToTomorrow: () => void;
+  // Only for a single task, not a multi-row selection.
+  onOpenList?: () => void;
   // Only offered for a multi-row selection: opens the bulk-edit dialog.
   onBulkEdit?: () => void;
   // Only for a task that belongs to a recurring series and that the user
@@ -38,6 +40,7 @@ export function TaskActionsMenu({
   onMoveToDate,
   onMoveToTomorrow,
   onBulkEdit,
+  onOpenList,
   onEditSeries,
   onDelete,
   assign,
@@ -127,6 +130,18 @@ export function TaskActionsMenu({
           >
             <CalendarClock size={14} /> Move to date...{suffix}
           </button>
+          {onOpenList && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenList();
+                onClose();
+              }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100"
+            >
+              <ListTodo size={14} /> Open list
+            </button>
+          )}
           {onBulkEdit && (
             <button
               type="button"

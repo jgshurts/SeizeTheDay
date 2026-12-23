@@ -160,9 +160,29 @@ model Task {
   priorityGroup PriorityGroup? @relation(fields: [priorityGroupId], references: [id])
   status        Status?        @relation(fields: [statusId], references: [id])
   blockerNote   Note?          @relation("TaskBlockerNote", fields: [blockerNoteId], references: [id], onDelete: SetNull)
+  checklistItems ChecklistItem[]
 
   @@unique([seriesId, datePlanned])
   @@map("tasks")
+}
+
+// A lightweight to-do line under a task: done or not, none of a task's
+// statuses, dates or priorities. Goes wherever its task goes (moving the task
+// moves the list; deleting the task deletes it).
+model ChecklistItem {
+  id        BigInt   @id @default(autoincrement())
+  taskId    BigInt   @map("task_id")
+  label     String
+  isDone    Boolean  @default(false) @map("is_done")
+  // Where the item sits in the list, as arranged by dragging. Ties fall back
+  // to the order added.
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("checklist_items")
 }
 
 // Visible to its owner, and also to the assignee of any task delegated to

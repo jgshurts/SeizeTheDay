@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarClock, Repeat } from "lucide-react";
+import { ArrowRight, CalendarClock, ListTodo, Repeat } from "lucide-react";
 import { Modal } from "./Modal";
 import type { Task } from "../types";
 
@@ -6,6 +6,7 @@ interface TaskContextMenuProps {
   task: Task;
   onMoveToDate: () => void;
   onMoveToTomorrow: () => void;
+  onOpenList: () => void;
   // Only for a task in a recurring series that the user owns.
   onEditSeries?: () => void;
   onClose: () => void;
@@ -22,6 +23,7 @@ export function TaskContextMenu({
   task,
   onMoveToDate,
   onMoveToTomorrow,
+  onOpenList,
   onEditSeries,
   onClose,
 }: TaskContextMenuProps) {
@@ -39,6 +41,9 @@ export function TaskContextMenu({
         </button>
         <button type="button" onClick={() => choose(onMoveToTomorrow)} className={ITEM_CLASS}>
           <ArrowRight size={18} /> Move to tomorrow
+        </button>
+        <button type="button" onClick={() => choose(onOpenList)} className={ITEM_CLASS}>
+          <ListTodo size={18} /> Open list
         </button>
         {onEditSeries && (
           <button type="button" onClick={() => choose(onEditSeries)} className={ITEM_CLASS}>
