@@ -1,0 +1,30 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "seize the day",
+      "intents": [
+        {
+          "name": "CreateListIntent",
+          "slots": [{ "name": "phrase", "type": "AMAZON.SearchQuery" }],
+          "samples": [
+            "create a list called {phrase}",
+            "create a new list called {phrase}",
+            "make a list called {phrase}",
+            "start a list called {phrase}",
+            "new list called {phrase}"
+          ]
+        },
+        {
+          "name": "AddItemIntent",
+          "slots": [{ "name": "phrase", "type": "AMAZON.SearchQuery" }],
+          "samples": ["add {phrase}", "put {phrase}", "also add {phrase}"]
+        },
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": ["done", "that's all", "i'm done"] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] }
+      ]
+    }
+  }
+}

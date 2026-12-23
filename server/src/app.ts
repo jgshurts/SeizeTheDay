@@ -12,6 +12,7 @@ import { projectsRouter } from "./routes/projects";
 import { calendarRouter } from "./routes/calendar";
 import { recurringTasksRouter } from "./routes/recurringTasks";
 import { mcpRouter } from "./routes/mcp";
+import { createAlexaRouter } from "./routes/alexa";
 
 export const app = express();
 
@@ -23,6 +24,9 @@ export const app = express();
 if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY));
 
 app.use(cors());
+// Before express.json: Alexa's signature is checked against the raw body.
+// Under /api so the web server in front already forwards it.
+app.use("/api/alexa", createAlexaRouter());
 // Raised from Express's 100kb default -- theme background images are sent
 // as base64 data URLs, which run noticeably bigger than the raw file.
 app.use(express.json({ limit: "10mb" }));
