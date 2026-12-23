@@ -92,12 +92,21 @@ checklistRouter.patch("/:itemId", asyncHandler(async (req: AuthedRequest, res) =
     res.status(404).json({ error: "Item not found" });
     return;
   }
-  const isDone = req.body?.isDone;
-  if (typeof isDone !== "boolean") {
-    res.status(400).json({ error: "isDone (true or false) is required" });
+  const { isDone, label } = (req.body ?? {}) as { isDone?: unknown; label?: unknown };
+  // Rewording an item is the owner's, like the task's own description.
+  if (label !== undefined && task.access !== "owner") {
+    res.status(403).json({ error: "Only the task's owner can edit checklist items" });
     return;
   }
-  res.json(await prisma.checklistItem.update({ where: { id: item.id }, data: { isDone } }));
+  const trimmed = typeof label === "string" ? label.trim() : undefined;
+  const badLabel = label !== undefined && !trimmed;
+  const badDone = isDone !== undefined && typeof isDone !== "boolean";
+  if (badLabel || badDone || (label === undefined && isDone === undefined)) {
+    res.status(400).json({ error: "Send isDone (true or false) and/or a non-empty label" });
+    return;
+  }
+  const data = { isDone: isDone as boolean | undefined, label: trimmed };
+  res.json(await prisma.checklistItem.update({ where: { id: item.id }, data }));
 }));
 
 checklistRouter.delete("/:itemId", asyncHandler(async (req: AuthedRequest, res) => {

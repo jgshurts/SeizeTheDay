@@ -75,6 +75,18 @@ describe("task checklist", () => {
     expect((await stranger.delete(crossed)).status).toBe(404);
   });
 
+  it("lets only the owner reword an item", async () => {
+    const { owner, helper, url } = await setup();
+    const item = (await owner.post(url, { label: "milk" })).body;
+    await owner.patch(`${url}/${item.id}`, { isDone: true });
+
+    const renamed = await owner.patch(`${url}/${item.id}`, { label: "  oat milk " });
+    expect(renamed.body).toMatchObject({ label: "oat milk", isDone: true });
+    expect((await owner.patch(`${url}/${item.id}`, { label: "  " })).status).toBe(400);
+    expect((await owner.patch(`${url}/${item.id}`, {})).status).toBe(400);
+    expect((await helper.patch(`${url}/${item.id}`, { label: "x" })).status).toBe(403);
+  });
+
   it("keeps a dragged order, adding new items at the bottom", async () => {
     const { owner, helper, url } = await setup();
     const ids: string[] = [];

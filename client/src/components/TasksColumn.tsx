@@ -909,6 +909,9 @@ export function TasksColumn({
               onMoveToDate={() => setMovingTaskId(contextTask.id)}
               onMoveToTomorrow={() => moveTaskToTomorrow(contextTask)}
               onOpenList={() => setListTaskId(contextTask.id)}
+              onEditDescription={
+                contextTask.ownerId === currentUserId ? () => setEditingDescriptionId(contextTask.id) : undefined
+              }
               onEditSeries={
                 contextTask.ownerId === currentUserId && contextTask.seriesId
                   ? () => onEditSeries(contextTask.seriesId!)

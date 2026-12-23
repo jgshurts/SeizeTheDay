@@ -7,7 +7,7 @@ import type { ChecklistItem, Task } from "../types";
 
 interface ChecklistPaneProps {
   task: Task;
-  // Adding, deleting and rearranging are the owner's; an assignee can only check items off.
+  // Adding, editing, deleting and rearranging are the owner's; an assignee can only check items off.
   canEdit: boolean;
   headerColor: string | null | undefined;
   onClose: () => void;
@@ -22,6 +22,8 @@ export function ChecklistPane({ task, canEdit, headerColor, onClose }: Checklist
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const url = `/tasks/${task.id}/checklist`;
+  // The item whose text is being edited, and the text so far.
+  const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
   // The row being dragged by its handle, if any.
   const [dragId, setDragId] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -164,6 +166,25 @@ export function ChecklistPane({ task, canEdit, headerColor, onClose }: Checklist
     }
   }
 
+  async function saveEdit() {
+    if (!editing) return;
+    const item = items?.find((i) => i.id === editing.id);
+    const label = editing.label.trim();
+    setEditing(null);
+    // Clearing the text leaves the item as it was; deleting has its own button.
+    if (!item || !label || label === item.label) return;
+    const setLabel = (value: string) =>
+      setItems((prev) => prev?.map((i) => (i.id === item.id ? { ...i, label: value } : i)) ?? prev);
+    setLabel(label);
+    setError(null);
+    try {
+      await api.patch(`${url}/${item.id}`, { label });
+    } catch {
+      setLabel(item.label);
+      setError("Couldn't save that change.");
+    }
+  }
+
   async function remove(item: ChecklistItem) {
     setError(null);
     try {
@@ -228,12 +249,43 @@ export function ChecklistPane({ task, canEdit, headerColor, onClose }: Checklist
                 <GripVertical size={18} />
               </button>
             )}
-            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5">
-              <input type="checkbox" checked={item.isDone} onChange={() => toggle(item)} className="h-5 w-5 shrink-0" />
-              <span className={`break-words text-sm ${item.isDone ? "text-slate-400 line-through" : "text-slate-800"}`}>
+            {/* Only the box (and the padding around it) checks the item off. */}
+            <label className="flex shrink-0 cursor-pointer items-center py-2.5 pr-2">
+              <input
+                type="checkbox"
+                checked={item.isDone}
+                onChange={() => toggle(item)}
+                aria-label={`Done: ${item.label}`}
+                className="h-5 w-5"
+              />
+            </label>
+            {editing?.id === item.id ? (
+              <input
+                autoFocus
+                value={editing.label}
+                onChange={(e) => setEditing({ id: item.id, label: e.target.value })}
+                onBlur={saveEdit}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveEdit();
+                  if (e.key === "Escape") {
+                    // Cancels the edit without also closing the list.
+                    e.stopPropagation();
+                    setEditing(null);
+                  }
+                }}
+                aria-label="Edit item"
+                className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-base md:text-sm"
+              />
+            ) : (
+              <span
+                onClick={canEdit ? () => setEditing({ id: item.id, label: item.label }) : undefined}
+                className={`min-w-0 flex-1 break-words py-2.5 text-sm ${canEdit ? "cursor-text" : ""} ${
+                  item.isDone ? "text-slate-400 line-through" : "text-slate-800"
+                }`}
+              >
                 {item.label}
               </span>
-            </label>
+            )}
             {canEdit && <ConfirmDeleteButton label={`Delete ${item.label}`} iconSize={16} onConfirm={() => remove(item)} />}
           </li>
         ))}
