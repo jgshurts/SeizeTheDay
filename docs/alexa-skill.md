@@ -33,6 +33,11 @@ own devices. It has no account linking, so it serves one Alexa user only.
 
 The Test tab has no device time zone, so there "today" is the UTC date.
 
+## Troubleshooting
+
+Each request is logged: `sudo journalctl -u seizetheday | grep '\[alexa\]'`.
+No line at all means the request never reached the app.
+
 ## Limits
 
 - "Add ticket to Boston", with no list named, treats "Boston" as a list name if

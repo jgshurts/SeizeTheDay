@@ -16,6 +16,7 @@ const today = todayIn("UTC");
 let userId: bigint;
 
 beforeEach(async () => {
+  jest.spyOn(console, "log").mockImplementation(() => {});
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE tasks, notes, event_project_tags, projects, statuses, priority_groups, users RESTART IDENTITY CASCADE`,
   );

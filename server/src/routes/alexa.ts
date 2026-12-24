@@ -59,6 +59,11 @@ interface Reply {
   listTaskId?: string;
 }
 
+// One line per request, so "nothing happened" can be traced from the journal.
+function log(message: string) {
+  console.log(`[alexa] ${message}`);
+}
+
 const HELP = "You can say, create a list called packing, or, add sunscreen to packing.";
 
 function upcomingTasks(userId: bigint, today: string) {
@@ -186,6 +191,7 @@ export function createAlexaRouter(deps: AlexaDeps = amazon): Router {
   router.post("/", express.text({ type: "*/*", limit: "200kb" }), asyncHandler(async (req, res) => {
     const skillId = process.env.ALEXA_SKILL_ID;
     if (!skillId) {
+      log("rejected: ALEXA_SKILL_ID is not set");
       res.status(404).json({ error: "Not found" });
       return;
     }
@@ -193,22 +199,31 @@ export function createAlexaRouter(deps: AlexaDeps = amazon): Router {
     try {
       await deps.verify(req.body as string, req.headers);
       envelope = JSON.parse(req.body as string) as AlexaEnvelope;
-    } catch {
+    } catch (err) {
+      log(`rejected: could not verify (${err instanceof Error ? err.message : String(err)})`);
       res.status(400).json({ error: "Request could not be verified" });
       return;
     }
-    if (envelope.context?.System?.application?.applicationId !== skillId) {
+    const applicationId = envelope.context?.System?.application?.applicationId;
+    if (applicationId !== skillId) {
+      log(`rejected: skill ID ${applicationId} doesn't match ALEXA_SKILL_ID`);
       res.status(403).json({ error: "Unknown skill" });
       return;
     }
 
     // Nothing to say back when Alexa is only reporting the session is over.
-    if (envelope.request.type === "SessionEndedRequest") {
+    const { type, intent } = envelope.request;
+    const what = [type, intent?.name, intent?.slots?.phrase?.value && JSON.stringify(intent.slots.phrase.value)]
+      .filter(Boolean)
+      .join(" ");
+    if (type === "SessionEndedRequest") {
+      log(what);
       res.json({ version: "1.0", response: {} });
       return;
     }
 
     const { text, keepOpen, listTaskId } = await handle(envelope, deps);
+    log(`${what} -> ${JSON.stringify(text)}`);
     res.json({
       version: "1.0",
       sessionAttributes: { ...envelope.session?.attributes, ...(listTaskId ? { listTaskId } : {}) },
