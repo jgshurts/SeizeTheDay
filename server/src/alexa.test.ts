@@ -36,14 +36,14 @@ afterAll(async () => {
 function send(
   intent: string,
   phrase?: string,
-  { attributes = {}, user = "alexa-me", skillId = "skill-1", target = skill } = {},
+  { attributes = {}, user = "alexa-me", skillId = "skill-1", target = skill, isNew = false } = {},
 ) {
   return request(target)
     .post("/api/alexa")
     .set("Content-Type", "application/json")
     .send(
       JSON.stringify({
-        session: { attributes },
+        session: { new: isNew, attributes },
         context: { System: { application: { applicationId: skillId }, user: { userId: user } } },
         request: {
           type: "IntentRequest",
@@ -103,6 +103,14 @@ describe("alexa endpoint", () => {
     await send("AddItemIntent", "sunscreen to the packing list");
     await send("AddItemIntent", "ticket to Chicago", { attributes: created.body.sessionAttributes });
     expect(await labels(task.id)).toEqual(["sunscreen", "ticket to Chicago"]);
+  });
+
+  it("stays open for more items, except after a one-shot add", async () => {
+    await makeTask("packing", 0);
+    const during = await send("AddItemIntent", "socks to packing");
+    expect(during.body.response.shouldEndSession).toBe(false);
+    const oneShot = await send("AddItemIntent", "hat to packing", { isNew: true });
+    expect(oneShot.body.response.shouldEndSession).toBe(true);
   });
 
   it("doesn't create a second list of the same name", async () => {

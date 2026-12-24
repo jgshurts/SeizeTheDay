@@ -12,7 +12,7 @@ import { addDays, addSplits, normalizeName, parseNewList, SEARCH_DAYS, todayIn }
 // as one SeizeTheDay account (ALEXA_ACCOUNT_EMAIL).
 
 export interface AlexaEnvelope {
-  session?: { attributes?: Record<string, unknown> };
+  session?: { new?: boolean; attributes?: Record<string, unknown> };
   context: {
     System: {
       application: { applicationId: string };
@@ -115,6 +115,8 @@ async function addItem(
   phrase: string,
   today: string,
   sessionTaskId: string | undefined,
+  // True for a one-shot "tell seize the day to add ...".
+  oneShot: boolean,
 ): Promise<Reply> {
   const tasks = await upcomingTasks(userId, today);
   let item = phrase.trim();
@@ -141,7 +143,9 @@ async function addItem(
   await prisma.checklistItem.create({
     data: { taskId: task.id, label: item, position: (last._max.position ?? -1) + 1 },
   });
-  return { text: `Added ${item} to ${task.description}.`, listTaskId: task.id.toString() };
+  // In a conversation, stay for the next item: once the skill closes, "add
+  // eggs" goes to Alexa's own shopping list, which also says it added it.
+  return { text: `Added ${item} to ${task.description}.`, keepOpen: !oneShot, listTaskId: task.id.toString() };
 }
 
 async function handle(envelope: AlexaEnvelope, deps: AlexaDeps): Promise<Reply> {
@@ -173,7 +177,7 @@ async function handle(envelope: AlexaEnvelope, deps: AlexaDeps): Promise<Reply> 
       const today = todayIn(zone);
       return intent.name === "CreateListIntent"
         ? createList(account.id, phrase, today)
-        : addItem(account.id, phrase, today, sessionTaskId);
+        : addItem(account.id, phrase, today, sessionTaskId, envelope.session?.new === true);
     }
     case "AMAZON.StopIntent":
     case "AMAZON.CancelIntent":
@@ -227,7 +231,13 @@ export function createAlexaRouter(deps: AlexaDeps = amazon): Router {
     res.json({
       version: "1.0",
       sessionAttributes: { ...envelope.session?.attributes, ...(listTaskId ? { listTaskId } : {}) },
-      response: { outputSpeech: { type: "PlainText", text }, shouldEndSession: !keepOpen },
+      response: {
+        outputSpeech: { type: "PlainText", text },
+        // Asked after a few seconds of silence, giving a second chance to
+        // answer before Alexa closes the conversation.
+        ...(keepOpen ? { reprompt: { outputSpeech: { type: "PlainText", text: "Anything else?" } } } : {}),
+        shouldEndSession: !keepOpen,
+      },
     });
   }));
   return router;
