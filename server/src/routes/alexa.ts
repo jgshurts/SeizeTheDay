@@ -4,7 +4,7 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/asyncHandler";
 import { INCOMPLETE_FILTER } from "./tasks";
 import { matchListTask } from "../lib/alexaListMatch";
-import { addDays, addSplits, normalizeName, parseNewList, SEARCH_DAYS, todayIn } from "../lib/alexaPhrases";
+import { addDays, addSplits, itemKey, normalizeName, parseNewList, SEARCH_DAYS, todayIn } from "../lib/alexaPhrases";
 
 // The endpoint of a personal, development-mode Alexa skill. It can create a
 // task and add checklist items to one, nothing else. There is no account
@@ -139,13 +139,21 @@ async function addItem(
     return { text, keepOpen: true };
   }
 
-  const last = await prisma.checklistItem.aggregate({ where: { taskId: task.id }, _max: { position: true } });
+  // Either way the conversation goes on as it would after an add.
+  const then = { keepOpen: !oneShot, listTaskId: task.id.toString() };
+  const items = await prisma.checklistItem.findMany({
+    where: { taskId: task.id },
+    select: { label: true, position: true },
+  });
+  if (items.some((i) => itemKey(i.label) === itemKey(item))) {
+    return { text: "That is already on your list.", ...then };
+  }
   await prisma.checklistItem.create({
-    data: { taskId: task.id, label: item, position: (last._max.position ?? -1) + 1 },
+    data: { taskId: task.id, label: item, position: Math.max(-1, ...items.map((i) => i.position)) + 1 },
   });
   // In a conversation, stay for the next item: once the skill closes, "add
   // eggs" goes to Alexa's own shopping list, which also says it added it.
-  return { text: `Added ${item} to ${task.description}.`, keepOpen: !oneShot, listTaskId: task.id.toString() };
+  return { text: `Added ${item} to ${task.description}.`, ...then };
 }
 
 async function handle(envelope: AlexaEnvelope, deps: AlexaDeps): Promise<Reply> {

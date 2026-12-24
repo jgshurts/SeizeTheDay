@@ -27,6 +27,18 @@ export function normalizeName(text: string): string {
     .join(" ");
 }
 
+// How an item is compared when looking for one already on the list: case,
+// punctuation, spacing and a leading "a", "an", "the" or "some" don't count.
+export function itemKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(" ")
+    .replace(/^(a|an|the|some) /, "");
+}
+
 // "packing for Friday" -> { name: "packing", date: <the coming Friday> }.
 export function parseNewList(phrase: string, today: string): { name: string; date: string; dayWord: string } {
   const trimmed = phrase.trim();

@@ -113,6 +113,15 @@ describe("alexa endpoint", () => {
     expect(oneShot.body.response.shouldEndSession).toBe(true);
   });
 
+  it("doesn't add an item that's already on the list", async () => {
+    const task = await makeTask("packing", 0);
+    await send("AddItemIntent", "sunscreen to packing");
+    const again = await send("AddItemIntent", "the Sunscreen to packing");
+    expect(again.body.response.outputSpeech.text).toBe("That is already on your list.");
+    expect(again.body.response.shouldEndSession).toBe(false);
+    expect(await labels(task.id)).toEqual(["sunscreen"]);
+  });
+
   it("doesn't create a second list of the same name", async () => {
     await makeTask("Packing", 2);
     await send("CreateListIntent", "packing");
