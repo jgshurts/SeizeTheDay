@@ -62,7 +62,18 @@ sharedListRouter.use(asyncHandler(async (req, res, next) => {
   const share = token
     ? await prisma.listShare.findUnique({
         where: { token },
-        include: { task: { select: { id: true, description: true, datePlanned: true, completedAt: true } } },
+        include: {
+          task: {
+            select: {
+              id: true,
+              description: true,
+              datePlanned: true,
+              completedAt: true,
+              // Just enough to say who sent the link, in their banner color.
+              owner: { select: { firstName: true, themeBannerColor: true } },
+            },
+          },
+        },
       })
     : null;
   if (!share || isShareExpired({ ...share.task, sharedAt: share.createdAt }, new Date())) {
@@ -76,13 +87,17 @@ sharedListRouter.use(asyncHandler(async (req, res, next) => {
 const ITEM_FIELDS = { id: true, label: true, isDone: true } as const;
 
 sharedListRouter.get("/", asyncHandler(async (_req, res) => {
-  const { id, description } = res.locals.task as { id: bigint; description: string };
+  const { id, description, owner } = res.locals.task as {
+    id: bigint;
+    description: string;
+    owner: { firstName: string; themeBannerColor: string | null };
+  };
   const items = await prisma.checklistItem.findMany({
     where: { taskId: id },
     orderBy: [{ position: "asc" }, { id: "asc" }],
     select: ITEM_FIELDS,
   });
-  res.json({ name: description, items });
+  res.json({ name: description, sharedBy: owner.firstName, bannerColor: owner.themeBannerColor, items });
 }));
 
 sharedListRouter.patch("/items/:itemId(\\d+)", asyncHandler(async (req, res) => {

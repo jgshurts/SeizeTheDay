@@ -56,6 +56,8 @@ describe("shared list links", () => {
     const res = await view(token);
     expect(res.body).toEqual({
       name: "shopping",
+      sharedBy: "owner",
+      bannerColor: null,
       items: [{ id: shopping.item.id.toString(), label: "shopping item", isDone: false }],
     });
     expect((await tick(token, shopping.item.id)).status).toBe(204);
