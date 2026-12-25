@@ -1,6 +1,7 @@
 import type { CalendarEvent, Task } from "../types";
 import { formatWeekday } from "./date";
 import { fit } from "./pdfFit";
+import { LEFT_X, MARGIN, PAGE_H, PANEL_W, RIGHT_X, drawFold } from "./pdfPage";
 import {
   SCHEDULE_FIRST_HOUR,
   SCHEDULE_LAST_HOUR,
@@ -12,15 +13,6 @@ import {
   sortTasksForPlanner,
 } from "./plannerLayout";
 import { drawListPages, type PlannerList } from "./plannerListsPdf";
-
-// US Letter, landscape, in points. Two 5.5" x 8.5" "pages" side by side.
-const PAGE_W = 792;
-const PAGE_H = 612;
-const MARGIN = 28;
-const GUTTER = 36; // space around the center fold
-const PANEL_W = (PAGE_W - MARGIN * 2 - GUTTER) / 2;
-const LEFT_X = MARGIN;
-const RIGHT_X = MARGIN + PANEL_W + GUTTER;
 
 const HEADER_H = 46;
 const SECTION_LABEL_H = 16;
@@ -157,15 +149,6 @@ function drawNotes(doc: Doc, x: number, top: number, bottom: number) {
     doc.setLineWidth(0.5);
     doc.line(x, y, x + PANEL_W, y);
   }
-}
-
-function drawFold(doc: Doc) {
-  const x = PAGE_W / 2;
-  doc.setDrawColor(230);
-  doc.setLineWidth(0.5);
-  doc.setLineDashPattern([2, 3], 0);
-  doc.line(x, MARGIN, x, PAGE_H - MARGIN);
-  doc.setLineDashPattern([], 0);
 }
 
 export interface PlannerPageOptions {

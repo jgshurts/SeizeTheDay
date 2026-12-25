@@ -1,5 +1,6 @@
 import type { ChecklistItem, Task } from "../types";
 import { fit } from "./pdfFit";
+import { LEFT_X, MARGIN, PAGE_H, PANEL_W, RIGHT_X, drawFold } from "./pdfPage";
 import { itemsThatFit, pdfSafeText, plannerTaskText, priorityLabel } from "./plannerLayout";
 
 // A day's task that has a list, with its items in list order.
@@ -8,13 +9,10 @@ export interface PlannerList {
   items: ChecklistItem[];
 }
 
-// The same landscape Letter sheet as the planner page, three lists across.
-const PAGE_W = 792;
-const PAGE_H = 612;
-const MARGIN = 28;
-const COLUMNS = 3;
-const GAP = 24;
-const COLUMN_W = (PAGE_W - MARGIN * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
+// The same sheet as the planner page, with two lists stacked on each half.
+const PER_PAGE = 4;
+const ROW_GAP = 20;
+const QUADRANT_H = (PAGE_H - MARGIN * 2 - ROW_GAP) / 2;
 
 const TITLE_LINE_H = 12;
 const LINE_H = 15;
@@ -25,22 +23,22 @@ const INK = 40;
 const RULE = 185;
 const FAINT = 120;
 
-function drawList(doc: import("jspdf").jsPDF, list: PlannerList, x: number) {
+function drawList(doc: import("jspdf").jsPDF, list: PlannerList, x: number, top: number) {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
   doc.setTextColor(INK);
   const priority = list.task.priorityGroup ? `${priorityLabel(list.task)}  ` : "";
-  let y = MARGIN + TITLE_LINE_H;
-  doc.text(fit(doc, `${priority}${plannerTaskText(list.task)}`, COLUMN_W), x, y);
+  let y = top + TITLE_LINE_H;
+  doc.text(fit(doc, `${priority}${plannerTaskText(list.task)}`, PANEL_W), x, y);
   y += 5;
   doc.setDrawColor(INK);
   doc.setLineWidth(1);
-  doc.line(x, y, x + COLUMN_W, y);
+  doc.line(x, y, x + PANEL_W, y);
 
   // One line per item, so the number that fits depends only on the space left.
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  const capacity = Math.floor((PAGE_H - MARGIN - y) / LINE_H);
+  doc.setFontSize(8);
+  const capacity = Math.floor((top + QUADRANT_H - y) / LINE_H);
   const shown = itemsThatFit(list.items.length, capacity);
 
   list.items.slice(0, shown).forEach((item) => {
@@ -54,10 +52,10 @@ function drawList(doc: import("jspdf").jsPDF, list: PlannerList, x: number) {
     }
     doc.setTextColor(item.isDone ? FAINT : INK);
     y += LINE_H;
-    doc.text(fit(doc, pdfSafeText(item.label), COLUMN_W - TEXT_INDENT), x + TEXT_INDENT, y - 4);
+    doc.text(fit(doc, pdfSafeText(item.label), PANEL_W - TEXT_INDENT), x + TEXT_INDENT, y - 4);
     doc.setDrawColor(RULE);
     doc.setLineWidth(0.5);
-    doc.line(x, y, x + COLUMN_W, y);
+    doc.line(x, y, x + PANEL_W, y);
   });
 
   if (shown < list.items.length) {
@@ -68,10 +66,17 @@ function drawList(doc: import("jspdf").jsPDF, list: PlannerList, x: number) {
   }
 }
 
-// Adds as many pages as the lists need after whatever is already in the document.
+// Adds as many pages as the lists need after whatever is already in the
+// document. A page fills top left, bottom left, top right, then bottom right.
 export function drawListPages(doc: import("jspdf").jsPDF, lists: PlannerList[]) {
   lists.forEach((list, i) => {
-    if (i % COLUMNS === 0) doc.addPage();
-    drawList(doc, list, MARGIN + (i % COLUMNS) * (COLUMN_W + GAP));
+    const slot = i % PER_PAGE;
+    if (slot === 0) {
+      doc.addPage();
+      drawFold(doc);
+    }
+    const x = slot < 2 ? LEFT_X : RIGHT_X;
+    const top = MARGIN + (slot % 2) * (QUADRANT_H + ROW_GAP);
+    drawList(doc, list, x, top);
   });
 }

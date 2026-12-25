@@ -7,21 +7,28 @@ import { sortTasksForPlanner } from "../lib/plannerLayout";
 import type { CalendarEvent, ChecklistItem, Task } from "../types";
 
 const INCLUDE_SCHEDULE_KEY = "plannerPage.includeSchedule";
+const INCLUDE_LISTS_KEY = "plannerPage.includeLists";
 
 // Downloads a printable, paper-planner-style PDF (landscape Letter)
 // for a chosen day: tasks and, optionally, the appointment schedule on the
-// left half, ruled notes on the right, then any task lists, three to a page.
+// left half, ruled notes on the right, then any task lists, four to a page.
 export function PlannerPageDialog({ initialDate, onClose }: { initialDate: string; onClose: () => void }) {
   const [date, setDate] = useState(initialDate);
   const [includeSchedule, setIncludeSchedule] = useState(
     () => localStorage.getItem(INCLUDE_SCHEDULE_KEY) !== "false",
   );
+  const [includeLists, setIncludeLists] = useState(() => localStorage.getItem(INCLUDE_LISTS_KEY) !== "false");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function changeIncludeSchedule(value: boolean) {
     setIncludeSchedule(value);
     localStorage.setItem(INCLUDE_SCHEDULE_KEY, String(value));
+  }
+
+  function changeIncludeLists(value: boolean) {
+    setIncludeLists(value);
+    localStorage.setItem(INCLUDE_LISTS_KEY, String(value));
   }
 
   async function download() {
@@ -36,7 +43,7 @@ export function PlannerPageDialog({ initialDate, onClose }: { initialDate: strin
       // Fails the whole download rather than silently leaving a list out.
       const lists = (
         await Promise.all(
-          sortTasksForPlanner(tasks).map(async (task) => ({
+          sortTasksForPlanner(includeLists ? tasks : []).map(async (task) => ({
             task,
             items: await api.get<ChecklistItem[]>(`/tasks/${task.id}/checklist`),
           })),
@@ -54,8 +61,8 @@ export function PlannerPageDialog({ initialDate, onClose }: { initialDate: strin
     <Modal title="Print Planner Page" onClose={onClose} maxWidthClassName="max-w-md">
       <p className="mb-3 text-sm text-slate-600">
         Creates a PDF to print on US Letter, landscape: the day's tasks
-        {includeSchedule ? " and schedule" : ""} on the left half, ruled notes on the right. Any task lists
-        follow on more pages, three to a page.
+        {includeSchedule ? " and schedule" : ""} on the left half, ruled notes on the right.
+        {includeLists ? " Any task lists follow on more pages, four to a page." : ""}
       </p>
       <div className="space-y-3">
         <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -75,6 +82,10 @@ export function PlannerPageDialog({ initialDate, onClose }: { initialDate: strin
             onChange={(e) => changeIncludeSchedule(e.target.checked)}
           />
           Include appointment schedule
+        </label>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={includeLists} onChange={(e) => changeIncludeLists(e.target.checked)} />
+          Include list details
         </label>
       </div>
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
