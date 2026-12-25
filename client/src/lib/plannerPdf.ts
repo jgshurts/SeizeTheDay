@@ -1,5 +1,6 @@
 import type { CalendarEvent, Task } from "../types";
 import { formatWeekday } from "./date";
+import { fit } from "./pdfFit";
 import {
   SCHEDULE_FIRST_HOUR,
   SCHEDULE_LAST_HOUR,
@@ -10,6 +11,7 @@ import {
   priorityLabel,
   sortTasksForPlanner,
 } from "./plannerLayout";
+import { drawListPages, type PlannerList } from "./plannerListsPdf";
 
 // US Letter, landscape, in points. Two 5.5" x 8.5" "pages" side by side.
 const PAGE_W = 792;
@@ -41,14 +43,6 @@ function sectionLabel(doc: Doc, text: string, x: number, y: number) {
   doc.setDrawColor(INK);
   doc.setLineWidth(1);
   doc.line(x, y + SECTION_LABEL_H - 2, x + PANEL_W, y + SECTION_LABEL_H - 2);
-}
-
-// Truncates to one line that fits `width`, ending in "..." when cut.
-function fit(doc: Doc, text: string, width: number): string {
-  if (doc.getTextWidth(text) <= width) return text;
-  let t = text;
-  while (t.length > 1 && doc.getTextWidth(`${t}...`) > width) t = t.slice(0, -1);
-  return `${t.trimEnd()}...`;
 }
 
 function drawCheck(doc: Doc, x: number, y: number, size: number) {
@@ -179,11 +173,12 @@ export interface PlannerPageOptions {
   tasks: Task[];
   events: CalendarEvent[];
   includeSchedule: boolean;
+  lists: PlannerList[];
 }
 
-// Builds a one-sheet landscape Letter planner page for a day: the day's
+// Builds a landscape Letter planner page for a day: the day's
 // prioritized tasks (and optionally the appointment schedule) on the left
-// half, ruled notes on the right. jsPDF is loaded on demand so it stays out
+// half, ruled notes on the right. Tasks' lists follow on further pages. jsPDF is loaded on demand so it stays out
 // of the main bundle.
 export async function downloadPlannerPdf(opts: PlannerPageOptions): Promise<void> {
   const { jsPDF } = await import("jspdf");
@@ -223,5 +218,6 @@ export async function downloadPlannerPdf(opts: PlannerPageOptions): Promise<void
 
   drawNotes(doc, RIGHT_X, MARGIN + 18, contentBottom);
   drawFold(doc);
+  drawListPages(doc, opts.lists);
   doc.save(`planner-${date}.pdf`);
 }

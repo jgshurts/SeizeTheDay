@@ -70,3 +70,9 @@ export function hourLabel(hour: number): string {
   const suffix = hour < 12 ? "AM" : "PM";
   return `${hour % 12 === 0 ? 12 : hour % 12} ${suffix}`;
 }
+
+// How many of a list's items to print in a column that holds `capacity`
+// one-line rows. A list that doesn't fit gives up one row to the "truncated" notice.
+export function itemsThatFit(itemCount: number, capacity: number): number {
+  return itemCount <= capacity ? itemCount : Math.max(0, capacity - 1);
+}

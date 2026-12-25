@@ -1,4 +1,4 @@
-import { assignEventsToRows, pdfSafeText, priorityLabel, sortTasksForPlanner } from "./plannerLayout";
+import { assignEventsToRows, itemsThatFit, pdfSafeText, priorityLabel, sortTasksForPlanner } from "./plannerLayout";
 import type { CalendarEvent, Task } from "../types";
 
 function task(code: string | null, prty: number, ordinal: number | null, createdAt = "2026-01-01"): Task {
@@ -46,5 +46,16 @@ describe("assignEventsToRows", () => {
     expect(rows[0]).toEqual(["Early"]);
     expect(rows[rows.length - 1]).toEqual(["Late"]);
     expect(rows.flat()).not.toContain("Holiday");
+  });
+});
+
+describe("itemsThatFit", () => {
+  it("prints everything that fits, including an exact fit", () => {
+    expect(itemsThatFit(3, 10)).toBe(3);
+    expect(itemsThatFit(10, 10)).toBe(10);
+  });
+
+  it("keeps a row free for the notice when the list is too long", () => {
+    expect(itemsThatFit(11, 10)).toBe(9);
   });
 });

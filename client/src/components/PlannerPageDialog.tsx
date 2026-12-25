@@ -3,13 +3,14 @@ import { Download } from "lucide-react";
 import { Modal } from "./Modal";
 import { api } from "../lib/api";
 import { downloadPlannerPdf } from "../lib/plannerPdf";
-import type { CalendarEvent, Task } from "../types";
+import { sortTasksForPlanner } from "../lib/plannerLayout";
+import type { CalendarEvent, ChecklistItem, Task } from "../types";
 
 const INCLUDE_SCHEDULE_KEY = "plannerPage.includeSchedule";
 
-// Downloads a printable, paper-planner-style PDF (one landscape Letter sheet)
+// Downloads a printable, paper-planner-style PDF (landscape Letter)
 // for a chosen day: tasks and, optionally, the appointment schedule on the
-// left half, ruled notes on the right.
+// left half, ruled notes on the right, then any task lists, three to a page.
 export function PlannerPageDialog({ initialDate, onClose }: { initialDate: string; onClose: () => void }) {
   const [date, setDate] = useState(initialDate);
   const [includeSchedule, setIncludeSchedule] = useState(
@@ -32,7 +33,16 @@ export function PlannerPageDialog({ initialDate, onClose }: { initialDate: strin
       const events = includeSchedule
         ? await api.get<CalendarEvent[]>(`/calendar/events?date=${date}`).catch(() => [])
         : [];
-      await downloadPlannerPdf({ date, tasks, events, includeSchedule });
+      // Fails the whole download rather than silently leaving a list out.
+      const lists = (
+        await Promise.all(
+          sortTasksForPlanner(tasks).map(async (task) => ({
+            task,
+            items: await api.get<ChecklistItem[]>(`/tasks/${task.id}/checklist`),
+          })),
+        )
+      ).filter((list) => list.items.length > 0);
+      await downloadPlannerPdf({ date, tasks, events, includeSchedule, lists });
     } catch {
       setError("Couldn't build the planner page. Please try again.");
     } finally {
@@ -43,8 +53,9 @@ export function PlannerPageDialog({ initialDate, onClose }: { initialDate: strin
   return (
     <Modal title="Print Planner Page" onClose={onClose} maxWidthClassName="max-w-md">
       <p className="mb-3 text-sm text-slate-600">
-        Creates a PDF to print on one sheet of US Letter, landscape: the day's tasks
-        {includeSchedule ? " and schedule" : ""} on the left half, ruled notes on the right.
+        Creates a PDF to print on US Letter, landscape: the day's tasks
+        {includeSchedule ? " and schedule" : ""} on the left half, ruled notes on the right. Any task lists
+        follow on more pages, three to a page.
       </p>
       <div className="space-y-3">
         <label className="flex items-center gap-2 text-sm text-slate-700">
