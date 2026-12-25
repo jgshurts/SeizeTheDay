@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
 
 interface SharedItem {
   id: string;
@@ -15,6 +16,7 @@ export function SharedListPage({ token }: { token: string }) {
   const [list, setList] = useState<{ name: string; items: SharedItem[] } | null>(null);
   const [gone, setGone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   // Ticks still being saved; a refresh meanwhile would show the old state.
   const saving = useRef(0);
   const changes = useRef(0);
@@ -48,6 +50,13 @@ export function SharedListPage({ token }: { token: string }) {
     };
   }, [load]);
 
+  // The button spins; the automatic refreshes stay quiet.
+  async function refreshNow() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
   async function toggle(item: SharedItem) {
     const setDone = (isDone: boolean) =>
       setList((prev) => prev && { ...prev, items: prev.items.map((i) => (i.id === item.id ? { ...i, isDone } : i)) });
@@ -74,7 +83,20 @@ export function SharedListPage({ token }: { token: string }) {
 
   return (
     <main className="mx-auto max-w-md p-4">
-      <h1 className="mb-3 break-words text-lg font-semibold text-slate-800">{list?.name ?? "List"}</h1>
+      <header className="mb-3 flex items-start gap-2">
+        <h1 className="min-w-0 flex-1 break-words text-lg font-semibold text-slate-800">{list?.name ?? "List"}</h1>
+        <button
+          type="button"
+          onClick={refreshNow}
+          disabled={refreshing}
+          aria-label="Refresh list"
+          title="Refresh list"
+          // Padded to a finger-sized target.
+          className="-mt-1.5 shrink-0 rounded p-2.5 text-slate-500 hover:bg-slate-100"
+        >
+          <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
+        </button>
+      </header>
       {error && (
         <p role="alert" className="mb-2 text-sm text-red-600">
           {error}

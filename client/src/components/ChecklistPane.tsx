@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GripVertical, Share2, X } from "lucide-react";
+import { GripVertical, RefreshCw, Share2, X } from "lucide-react";
 import { api } from "../lib/api";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { ShareListPanel } from "./ShareListPanel";
@@ -24,6 +24,7 @@ export function ChecklistPane({ task, canEdit, headerColor, onClose }: Checklist
   const [error, setError] = useState<string | null>(null);
   const url = `/tasks/${task.id}/checklist`;
   const [sharing, setSharing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   // The item whose text is being edited, and the text so far.
   const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
   // The row being dragged by its handle, if any.
@@ -136,6 +137,19 @@ export function ChecklistPane({ task, canEdit, headerColor, onClose }: Checklist
     };
   }, [dragId, url]);
 
+  // Alexa and people with a share link change the list behind our back.
+  async function refresh() {
+    setRefreshing(true);
+    setError(null);
+    try {
+      setItems(await api.get<ChecklistItem[]>(url));
+    } catch {
+      setError("Couldn't load the list.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   async function addItem(e: React.FormEvent) {
     e.preventDefault();
     const label = newLabel.trim();
@@ -201,6 +215,9 @@ export function ChecklistPane({ task, canEdit, headerColor, onClose }: Checklist
     <div className="absolute inset-0 z-40 flex flex-col bg-white">
       <ColumnHeader label="List" color={headerColor}>
         <div className="flex gap-1">
+          <button type="button" onClick={refresh} disabled={refreshing} aria-label="Refresh list" title="Refresh list" className={ICON_BUTTON_CLASS}>
+            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+          </button>
           {canEdit && (
             <button type="button" onClick={() => setSharing(true)} aria-label="Share list" title="Share list" className={ICON_BUTTON_CLASS}>
               <Share2 size={16} />
