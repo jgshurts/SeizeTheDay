@@ -11,7 +11,6 @@ import {
   Repeat,
   Search,
   Trash2,
-  Upload,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { computeDefaultTaskPriority } from "../lib/taskDefaults";
@@ -28,6 +27,9 @@ import { BulkEditDialog } from "./BulkEditDialog";
 import { MoveTaskDateDialog } from "./MoveTaskDateDialog";
 import { TaskContextMenu } from "./TaskContextMenu";
 import { ChecklistPane } from "./ChecklistPane";
+import { ImportListMenu } from "./ImportListMenu";
+import { saveTextFile } from "../lib/saveTextFile";
+import { LIST_TEMPLATE, LIST_TEMPLATE_NAME } from "../lib/listTemplate";
 import { NoteRefText } from "./NoteRefText";
 import { NoteRefBadge } from "./NoteRefBadge";
 import { ColumnHeader, ADD_BUTTON_CLASS, ICON_BUTTON_CLASS } from "./ColumnHeader";
@@ -251,6 +253,15 @@ export function TasksColumn({
     } finally {
       // Lets the same file be picked again after fixing it.
       input.value = "";
+    }
+  }
+
+  async function downloadTemplate() {
+    setImportError(null);
+    try {
+      await saveTextFile(LIST_TEMPLATE_NAME, LIST_TEMPLATE);
+    } catch {
+      setImportError("Couldn't save the template.");
     }
   }
 
@@ -491,15 +502,10 @@ export function TasksColumn({
           >
             <ArrowLeftRight size={16} />
           </button>
-          <button
-            type="button"
-            onClick={() => importInputRef.current?.click()}
-            title="Import list from a text file"
-            aria-label="Import list"
-            className={ICON_BUTTON_CLASS}
-          >
-            <Upload size={16} />
-          </button>
+          <ImportListMenu
+            onImport={() => importInputRef.current?.click()}
+            onDownloadTemplate={downloadTemplate}
+          />
           <input
             ref={importInputRef}
             type="file"
