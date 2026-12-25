@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { GripVertical, X } from "lucide-react";
+import { GripVertical, Share2, X } from "lucide-react";
 import { api } from "../lib/api";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
+import { ShareListPanel } from "./ShareListPanel";
 import { ADD_BUTTON_CLASS, ColumnHeader, ICON_BUTTON_CLASS } from "./ColumnHeader";
 import type { ChecklistItem, Task } from "../types";
 
@@ -22,6 +23,7 @@ export function ChecklistPane({ task, canEdit, headerColor, onClose }: Checklist
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const url = `/tasks/${task.id}/checklist`;
+  const [sharing, setSharing] = useState(false);
   // The item whose text is being edited, and the text so far.
   const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
   // The row being dragged by its handle, if any.
@@ -198,11 +200,20 @@ export function ChecklistPane({ task, canEdit, headerColor, onClose }: Checklist
   return (
     <div className="absolute inset-0 z-40 flex flex-col bg-white">
       <ColumnHeader label="List" color={headerColor}>
-        <button type="button" onClick={onClose} aria-label="Close list" title="Close list" className={ICON_BUTTON_CLASS}>
-          <X size={16} />
-        </button>
+        <div className="flex gap-1">
+          {canEdit && (
+            <button type="button" onClick={() => setSharing(true)} aria-label="Share list" title="Share list" className={ICON_BUTTON_CLASS}>
+              <Share2 size={16} />
+            </button>
+          )}
+          <button type="button" onClick={onClose} aria-label="Close list" title="Close list" className={ICON_BUTTON_CLASS}>
+            <X size={16} />
+          </button>
+        </div>
       </ColumnHeader>
       <p className="mb-2 line-clamp-2 px-2 text-sm font-medium text-slate-700">{task.description}</p>
+
+      {sharing && <ShareListPanel taskId={task.id} onDone={() => setSharing(false)} />}
 
       {canEdit && (
         <form onSubmit={addItem} className="mb-2 flex gap-2 px-2">

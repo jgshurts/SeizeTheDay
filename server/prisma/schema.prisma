@@ -161,6 +161,7 @@ model Task {
   status        Status?        @relation(fields: [statusId], references: [id])
   blockerNote   Note?          @relation("TaskBlockerNote", fields: [blockerNoteId], references: [id], onDelete: SetNull)
   checklistItems ChecklistItem[]
+  listShare      ListShare?
 
   @@unique([seriesId, datePlanned])
   @@map("tasks")
@@ -280,4 +281,17 @@ model ApiToken {
 
   @@unique([userId, scope])
   @@map("api_tokens")
+}
+
+// A link that lets anyone holding it see one task's checklist and check items
+// off, without signing in. Kept apart from Task so the token never travels
+// with task data. Stored as is, so the owner can be shown the same link again.
+model ListShare {
+  taskId    BigInt   @id @map("task_id")
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("list_shares")
 }

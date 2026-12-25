@@ -13,6 +13,7 @@ import { calendarRouter } from "./routes/calendar";
 import { recurringTasksRouter } from "./routes/recurringTasks";
 import { mcpRouter } from "./routes/mcp";
 import { createAlexaRouter } from "./routes/alexa";
+import { listShareRouter, sharedListRouter } from "./routes/listShares";
 
 export const app = express();
 
@@ -44,6 +45,9 @@ app.use(["/api", "/mcp"], (_req, res, next) => {
 app.use("/api/auth", authRouter);
 app.use("/api/tasks", tasksRouter);
 app.use("/api/tasks/:taskId/checklist", checklistRouter);
+app.use("/api/tasks/:taskId/share", listShareRouter);
+// No login: the link's token is the whole credential.
+app.use("/api/shared-list", sharedListRouter);
 app.use("/api/notes", notesRouter);
 app.use("/api/statuses", statusesRouter);
 app.use("/api/priority-groups", priorityGroupsRouter);

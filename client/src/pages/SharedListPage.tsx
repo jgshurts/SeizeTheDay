@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+interface SharedItem {
+  id: string;
+  label: string;
+  isDone: boolean;
+}
+
+const REFRESH_MS = 10_000;
+
+// What someone sees from a shared link: one list, check and uncheck only. It
+// calls fetch itself rather than using lib/api, which would send a signed-in
+// visitor's session along and react to auth failures.
+export function SharedListPage({ token }: { token: string }) {
+  const [list, setList] = useState<{ name: string; items: SharedItem[] } | null>(null);
+  const [gone, setGone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Ticks still being saved; a refresh meanwhile would show the old state.
+  const saving = useRef(0);
+  const changes = useRef(0);
+
+  const load = useCallback(async () => {
+    const before = changes.current;
+    try {
+      const res = await fetch("/api/shared-list", { headers: { "X-List-Token": token } });
+      if (res.status === 404) return setGone(true);
+      if (!res.ok) throw new Error();
+      const loaded = await res.json();
+      if (saving.current || changes.current !== before) return;
+      setList(loaded);
+      setError(null);
+    } catch {
+      setError("Couldn't load the list.");
+    }
+  }, [token]);
+
+  // Others may be ticking the same list, so keep up while it's on screen.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    load();
+    const timer = setInterval(refresh, REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load]);
+
+  async function toggle(item: SharedItem) {
+    const setDone = (isDone: boolean) =>
+      setList((prev) => prev && { ...prev, items: prev.items.map((i) => (i.id === item.id ? { ...i, isDone } : i)) });
+    setDone(!item.isDone);
+    setError(null);
+    saving.current++;
+    changes.current++;
+    try {
+      const res = await fetch(`/api/shared-list/items/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "X-List-Token": token },
+        body: JSON.stringify({ isDone: !item.isDone }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setDone(item.isDone);
+      setError("Couldn't save that change.");
+    } finally {
+      saving.current--;
+    }
+  }
+
+  if (gone) return <p className="p-6 text-center text-slate-600">This link no longer works.</p>;
+
+  return (
+    <main className="mx-auto max-w-md p-4">
+      <h1 className="mb-3 break-words text-lg font-semibold text-slate-800">{list?.name ?? "List"}</h1>
+      {error && (
+        <p role="alert" className="mb-2 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+      {!list && !error && <p className="text-sm text-slate-400">Loading...</p>}
+      {list?.items.length === 0 && <p className="text-sm text-slate-400">No items yet.</p>}
+      <ul>
+        {list?.items.map((item) => (
+          <li key={item.id} className="border-t border-slate-100">
+            {/* The whole row toggles: there's nothing else to tap here. */}
+            <label className="flex cursor-pointer items-center gap-3 py-3">
+              <input type="checkbox" checked={item.isDone} onChange={() => toggle(item)} className="h-5 w-5 shrink-0" />
+              <span className={`min-w-0 break-words ${item.isDone ? "text-slate-400 line-through" : "text-slate-800"}`}>
+                {item.label}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
