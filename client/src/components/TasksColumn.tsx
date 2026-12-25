@@ -11,6 +11,7 @@ import {
   Repeat,
   Search,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { computeDefaultTaskPriority } from "../lib/taskDefaults";
@@ -50,6 +51,7 @@ interface TasksColumnProps {
   showCompleted: boolean;
   onShowCompletedChange: (value: boolean) => void;
   onAddTask: (description: string, projectId?: string | null) => Promise<Task>;
+  onImportList: (text: string) => Promise<Task>;
   onUpdateTask: (id: string, patch: Record<string, unknown>) => Promise<void>;
   onDeleteTask: (id: string) => Promise<void>;
   onRenumberDay: () => Promise<void>;
@@ -193,6 +195,7 @@ export function TasksColumn({
   showCompleted,
   onShowCompletedChange,
   onAddTask,
+  onImportList,
   onUpdateTask,
   onDeleteTask,
   onRenumberDay,
@@ -231,6 +234,26 @@ export function TasksColumn({
   const [listTaskId, setListTaskId] = useState<string | null>(null);
 
   const visibleTasks = tasks;
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  async function importFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    setImportError(null);
+    try {
+      const task = await onImportList(await file.text());
+      // Opens the new list, so the result can be checked straight away.
+      setListTaskId(task.id);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Couldn't import the list.");
+    } finally {
+      // Lets the same file be picked again after fixing it.
+      input.value = "";
+    }
+  }
+
   // Gone (and so closed) if the task leaves the day being viewed.
   const listTask = tasks.find((t) => t.id === listTaskId);
 
@@ -468,11 +491,34 @@ export function TasksColumn({
           >
             <ArrowLeftRight size={16} />
           </button>
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            title="Import list from a text file"
+            aria-label="Import list"
+            className={ICON_BUTTON_CLASS}
+          >
+            <Upload size={16} />
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".txt,text/plain"
+            aria-label="List file"
+            onChange={importFile}
+            className="hidden"
+          />
           <button type="button" onClick={startAdding} className={ADD_BUTTON_CLASS}>
             <ListTodo size={16} /> New Task
           </button>
         </div>
       </ColumnHeader>
+
+      {importError && (
+        <p role="alert" className="mb-2 px-2 text-sm text-red-600">
+          {importError}
+        </p>
+      )}
 
       <div className="mb-2 flex items-center px-1">
         <label className="flex items-center gap-2 text-sm text-slate-500">

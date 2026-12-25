@@ -246,6 +246,20 @@ export function MainPage() {
     return task;
   }
 
+  // A new task, with its checklist, from the text of an uploaded file.
+  async function importList(text: string) {
+    const { priorityGroupId, prtyOrdinal } = computeDefaultTaskPriority(tasks, priorityGroups, user?.renumberInterval);
+    const task = await api.post<Task>("/tasks/import", {
+      text,
+      datePlanned: activeDate,
+      priorityGroupId,
+      prtyOrdinal,
+      projectId: defaultProjectId,
+    });
+    setTasks((prev) => sortTasks([...prev, task]));
+    return task;
+  }
+
   async function updateTask(id: string, patch: Record<string, unknown>) {
     const updated = await api.patch<Task>(`/tasks/${id}`, patch);
     setTasks((prev) => {
@@ -315,6 +329,7 @@ export function MainPage() {
         onShowCompletedChange={setShowCompleted}
         onAddTask={(description, projectId) => addTask(description, { projectId })}
         defaultProjectId={defaultProjectId}
+        onImportList={importList}
         onUpdateTask={updateTask}
         onDeleteTask={deleteTask}
         onRenumberDay={renumberDay}

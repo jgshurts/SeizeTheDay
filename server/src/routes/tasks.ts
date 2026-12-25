@@ -4,6 +4,7 @@ import { requireAuth, AuthedRequest } from "../middleware/requireAuth";
 import { parseDateParam } from "../lib/date";
 import { projectIdFilter } from "../lib/projectFilter";
 import { asyncHandler } from "../lib/asyncHandler";
+import { parseListFile } from "../lib/listImport";
 import {
   ASSIGNEE_EDITABLE_TASK_FIELDS,
   currentUserId,
@@ -196,6 +197,56 @@ tasksRouter.get("/:id(\\d+)", asyncHandler(async (req: AuthedRequest, res) => {
   res.json(task);
 }));
 
+// New tasks without an explicit status fall back to whichever status is
+// marked default (e.g. "Not Started"), rather than having no status at all --
+// a null status sorts last regardless of intent, which defeats the point of
+// an explicit "not started" ordinal.
+async function defaultStatusId(): Promise<bigint | null> {
+  const status = await prisma.status.findFirst({ where: { isDefault: true } });
+  return status?.id ?? null;
+}
+
+// Creates a task and its checklist from the text of an uploaded file (see
+// lib/listImport.ts for the format). The task is the importer's own.
+tasksRouter.post("/import", asyncHandler(async (req: AuthedRequest, res) => {
+  const { text, datePlanned, projectId, priorityGroupId, prtyOrdinal } = req.body as Record<string, unknown>;
+
+  const parsedDate = parseDateParam(datePlanned);
+  if (typeof text !== "string" || !parsedDate) {
+    res.status(400).json({ error: "text and datePlanned (YYYY-MM-DD) are required" });
+    return;
+  }
+  const parsed = parseListFile(text);
+  if (!parsed.ok) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+
+  const ownerId = currentUserId(req);
+  if (!(await isOwnProjectId(projectId, ownerId))) {
+    res.status(400).json({ error: "Unknown project" });
+    return;
+  }
+
+  // A nested create is one transaction: no task is left behind if an item fails.
+  const task = await prisma.task.create({
+    data: {
+      description: parsed.name,
+      datePlanned: parsedDate,
+      ownerId,
+      assigneeId: ownerId,
+      projectId: projectId ? BigInt(projectId as string) : null,
+      priorityGroupId: priorityGroupId ? BigInt(priorityGroupId as string) : null,
+      statusId: await defaultStatusId(),
+      prtyOrdinal: typeof prtyOrdinal === "number" ? prtyOrdinal : null,
+      checklistItems: { create: parsed.items.map((label, position) => ({ label, position })) },
+    },
+    include: TASK_INCLUDE,
+  });
+
+  res.status(201).json(task);
+}));
+
 tasksRouter.post("/", asyncHandler(async (req: AuthedRequest, res) => {
   const { description, datePlanned, projectId, priorityGroupId, statusId, prtyOrdinal, assigneeId } =
     req.body as Record<string, unknown>;
@@ -217,15 +268,7 @@ tasksRouter.post("/", asyncHandler(async (req: AuthedRequest, res) => {
     return;
   }
 
-  // New tasks without an explicit status fall back to whichever status is
-  // marked default (e.g. "Not Started"), rather than having no status at
-  // all -- a null status sorts last regardless of intent, which defeats the
-  // point of an explicit "not started" ordinal.
-  let resolvedStatusId = statusId ? BigInt(statusId as string) : null;
-  if (!statusId) {
-    const defaultStatus = await prisma.status.findFirst({ where: { isDefault: true } });
-    resolvedStatusId = defaultStatus?.id ?? null;
-  }
+  const resolvedStatusId = statusId ? BigInt(statusId as string) : await defaultStatusId();
 
   const task = await prisma.task.create({
     data: {

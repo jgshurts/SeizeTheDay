@@ -113,3 +113,24 @@ describe("task checklist", () => {
     expect(await prisma.checklistItem.count()).toBe(0);
   });
 });
+
+describe("importing a list from a text file", () => {
+  const text = "Groceries\n---\nMilk\nEggs";
+
+  it("creates the task with its items in file order", async () => {
+    const ada = await makeUser("ada");
+    const res = await ada.post("/api/tasks/import", { text, datePlanned: "2026-12-24" });
+    expect(res.status).toBe(201);
+    expect(res.body.description).toBe("Groceries");
+
+    const items = await ada.get(`/api/tasks/${res.body.id}/checklist`);
+    expect(items.body.map((i: { label: string }) => i.label)).toEqual(["Milk", "Eggs"]);
+  });
+
+  it("creates nothing for a file it can't read", async () => {
+    const ada = await makeUser("ada");
+    const res = await ada.post("/api/tasks/import", { text: "", datePlanned: "2026-12-24" });
+    expect(res.status).toBe(400);
+    expect(await prisma.task.count()).toBe(0);
+  });
+});
